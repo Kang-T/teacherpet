@@ -260,6 +260,15 @@
     ok('산 것이 실제로 입혀진다', r1.farm.coop === 'blue' && r2.farm.ground === 'dirt' && hat === 'straw',
       `지붕 ${r1.farm.coop} · 바닥 ${r2.farm.ground} · 모자 ${hat}`);
     ok('장식물이 마당에 놓인다', r3.farm.decos >= 1, `${r3.farm.decos}개`);
+    // 꽃밭은 마당 가득 꽃이 핀다 — 풀잎 색만 바뀌어 '너무 조금씩'이라는 편지가 왔다 (2026-10-13)
+    ok('흙마당에는 꽃이 없다', !T.flowers().on, JSON.stringify(T.flowers()));
+    T.buy('ground', 'flowerfield'); await wait(100);
+    const fl = T.flowers();
+    ok('꽃밭을 고르면 마당 가득 꽃이 핀다', fl.on && fl.n >= 300, JSON.stringify(fl));
+    T.buy('ground', 'clover'); await wait(100);
+    const cl = T.flowers();
+    ok('클로버밭에는 하얀 꽃이 조금 핀다', cl.on && cl.n > 0 && cl.n < fl.n, JSON.stringify(cl));
+    T.buy('ground', 'dirt');
     // 값을 내고 산다 — 공짜가 아니어야 '돌보면 쌓인다'가 의미를 가진다
     const spent = 200 - T.coins();
     ok('코인이 실제로 줄어든다', spent > 0, `${spent}코인 썼음`);
@@ -1367,6 +1376,23 @@
       const cs = T.comfortSpot(ck);
       ok('더운 병아리가 찾아가는 자리는 등 밑이 아니라 알맞은 온도의 자리다', !!cs && Math.abs(cs.t - cs.need) <= 2 && (cs.need >= 34 || cs.r > 0.5), JSON.stringify(cs));
       D.lamp(0.6);
+    }
+
+    // ── 46. 수탉이 생기면 할머니가 수탉이 하는 일을 한 번 알려 준다 (편지, 2026-10-13) ──
+    {
+      T.addBird('rooster', '꼬꼬수탉');
+      let said = '';
+      // 할머니 말은 한 글자씩 나온다 — 부른 뒤 글이 다 찰 때까지 기다린다
+      for (let i = 0; i < 6 && !/꾹꾹/.test(said); i++) {
+        T.grannyClose(); await wait(200); T.tellOnceNow(i === 0 ? 'rooster' : null);
+        for (let k = 0; k < 40 && !/꾹꾹/.test(said = T.grannyText()); k++) await wait(150);
+      }
+      ok('수탉이 생기면 할머니가 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && /꾹꾹/.test(said), said.slice(0, 40));
+      T.grannyClose(); await wait(200);
+      T.tellOnceNow(); await wait(1500);
+      const gOpen = !document.querySelector('#granny').classList.contains('hidden');   // 닫힌 창에도 지난 글은 남아 있다
+      ok('수탉 안내는 한 번만 한다', !(gOpen && /수탉이 있어야/.test(T.grannyText())), gOpen ? T.grannyText().slice(0, 30) : '할머니 창 닫힘');
+      T.grannyClose();
     }
 
     ok('보온등이 꺼짐→24→27→30→33→36℃→꺼짐 으로 돈다 (3℃ 간격 5칸)',

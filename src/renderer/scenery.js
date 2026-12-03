@@ -86,6 +86,38 @@
     }
     tufts.add(tuftMesh);
 
+    // ── 꽃 (꽃밭·클로버밭) ── 꽃잎 판 + 노란 꽃술 + 줄기, 셋 다 한 번에 그린다(느린 크롬북).
+    // 닭이 다니는 한가운데도 비우지 않는다 — 꽃밭은 마당 전체가 꽃이어야 한다.
+    const FLOWER_MAX = 340;
+    const flowers = new THREE.Group(); flowers.visible = false; root.add(flowers);
+    const petalMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 5), new THREE.MeshStandardMaterial({ roughness: 0.8 }), FLOWER_MAX);
+    const coreMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), hard(0xF5C542), FLOWER_MAX);
+    const stemMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.022, 1, 5), hard(0x5E9E45), FLOWER_MAX);
+    for (const m of [petalMesh, coreMesh, stemMesh]) { m.castShadow = false; m.receiveShadow = false; flowers.add(m); }
+    const FLOWER_SPOTS = [];
+    for (let i = 0; i < FLOWER_MAX; i++) {
+      FLOWER_SPOTS.push([-YARD.w / 2 + 0.9 + Math.random() * (YARD.w - 1.8), -YARD.d + 0.9 + Math.random() * (YARD.d - 1.2), 0.3 + Math.random() * 0.35, Math.random() * Math.PI, Math.random()]);
+    }
+    {
+      const q = new THREE.Quaternion(), p3 = new THREE.Vector3(), sc3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      FLOWER_SPOTS.forEach(([x, z, h, rot], i) => {
+        const s = 0.8 + (i % 5) * 0.1;
+        q.setFromAxisAngle(up, rot);
+        p3.set(x, h, z); sc3.set(s, 1, s); m4.compose(p3, q, sc3); petalMesh.setMatrixAt(i, m4);
+        p3.set(x, h + 0.025, z); sc3.set(1, 0.6, 1); m4.compose(p3, q, sc3); coreMesh.setMatrixAt(i, m4);
+        p3.set(x, h / 2, z); sc3.set(1, h, 1); m4.compose(p3, q, sc3); stemMesh.setMatrixAt(i, m4);
+      });
+    }
+    const bloomCol = new THREE.Color();
+    function setBloom(bloom) {
+      flowers.visible = !!bloom;
+      if (!bloom) return;
+      const n = Math.round(FLOWER_MAX * Math.max(0, Math.min(1, bloom.n ?? 1)));
+      for (let i = 0; i < FLOWER_MAX; i++) petalMesh.setColorAt(i, bloomCol.set(bloom.colors[i % bloom.colors.length]));
+      for (const m of [petalMesh, coreMesh, stemMesh]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+      petalMesh.instanceColor.needsUpdate = true;
+    }
+
     // ── 울타리 ──
     // 닭이 돌아서는 바로 그 줄에 세운다. 보이지 않던 벽에 이유를 준다.
     // 앞쪽(카메라 쪽)은 세우지 않는다 — 시야를 가로막는다.
@@ -227,7 +259,8 @@
     // ── 밖에서 조절하는 것들 ──
     // 바닥재(잔디·흙·모래·클로버) — 울타리 '안'만 바꾼다.
     // 바깥 들판까지 같이 바꿨더니 흙마당을 고른 순간 온 세상이 흙이 됐다.
-    function setGround(near, mid, tuft) {
+    function setGround(near, mid, tuft, bloom) {
+      setBloom(bloom || null);
       patchMat.color.set(near);
       patchEdge.material.color.set(mid);
       // 흙마당에 잔디 포기가 남아 있으면 어색하다. 바닥재에 맞춰 같이 바꾼다.
@@ -262,7 +295,7 @@
       for (const tr of trees.children) tr.rotation.z = Math.sin(t * (0.6 + windy * 1.8) + tr.userData.sway) * amp;
     }
 
-    return { root, parts: { ground, patch, fence, trees, fields, hills, front }, setGround, setSkyTone, setCamDist, setWind, tick };
+    return { root, parts: { ground, patch, fence, trees, fields, hills, front, flowers }, setGround, setSkyTone, setCamDist, setWind, tick };
   }
 
   S.build = build;

@@ -53,7 +53,7 @@
     world.setCoopSkin(skin);
     world.setDecos(f.decos);
     const gr = SHOP.get('ground', f.ground) || SHOP.get('ground', 'grass');
-    world.scenery.setGround(gr.near, gr.mid, gr.tuft === undefined ? '#9BDA6E' : gr.tuft);   // 바닥은 이제 진짜 3D 땅이다
+    world.scenery.setGround(gr.near, gr.mid, gr.tuft === undefined ? '#9BDA6E' : gr.tuft, gr.bloom);   // 바닥은 이제 진짜 3D 땅이다
     for (const b of birds) applyHat(b);
   }
   function applyHat(b) {
@@ -1178,8 +1178,10 @@
       // 수탉: 무리가 먹는 동안 자기는 먹지 않고 서서 경계한다
       const othersEating = birds.some((q) => q !== b && (q.anim === 'eat' || q.anim === 'gofeed'));
       add('guard', (othersEating ? 1.5 : 0.5) * T.bold, () => setAnim(b, 'guard', rand(4, 9)));
-      // 먹이를 찾으면 자기가 먹지 않고 암탉을 부른다 (tidbitting)
-      const hens = birds.filter((q) => q.d.stage === 'hen' && eligible(q));
+      // 먹이를 찾으면 자기가 먹지 않고 암탉을 부른다 (tidbitting).
+      // 암탉이 없으면 어린 닭·병아리를 부른다 — 암탉 없이 수탉만 키우면 '할 줄 아는 게 없다'는 편지가 왔다 (2026-10-13)
+      const hens0 = birds.filter((q) => q.d.stage === 'hen' && eligible(q));
+      const hens = hens0.length ? hens0 : birds.filter((q) => isYoungling(q) && eligible(q));
       if (hens.length && state.feed >= RULE.feedPerMeal) add('tidbit', 0.8 * T.sociable, () => {
         setAnim(b, 'tidbit', rand(3, 5)); showIcon(b, '🌾', 2600); crowSound();
         for (const h of hens) if (gap2(h, b) < 12 && ACT.canInterrupt(h.anim, 'chase')) {
@@ -2853,6 +2855,12 @@
       grannySay('모든 닭에게 모이랑 물을 챙겨 주면, 그날 할머니가 용돈을 주마.\n그 돈으로 벌레도 사고 마당도 꾸밀 수 있단다.', [{ label: '네!', primary: true, fn: grannyHide }], 'smile');
       return;
     }
+    // 수탉이 처음 생기면 — 수탉이 하는 일을 알려 준다 (수탉이 '할 줄 아는 게 없다'는 편지, 2026-10-13)
+    if (!t.rooster && birds.some((b) => b.d.stage === 'rooster' && !b.visitor)) {
+      t.rooster = now(); markDirty();
+      grannySay('우리 마당에 수탉이 생겼구나!\n수탉이 있어야 암탉이 낳은 알이 병아리가 된단다.\n\n수탉은 이런 일을 하지.\n1. 꼬끼오 — "여기는 우리 마당이야" 하고 알려요\n2. 망보기 — 다들 먹을 때 고개 들고 지켜요\n3. 꾹꾹 부르기 — 먹이를 찾으면 자기는 안 먹고 식구들을 불러요\n\n(그 순간을 눌러 도감을 채우면 1코인씩!)', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
+      return;
+    }
     if (!t.dex && now() - t.allowance > 3 * 60 * 1000) {
       t.dex = now(); markDirty();
       grannySay('닭이 무얼 하는지 가만히 보다가, 그 순간 눌러 보렴.\n모래 목욕, 깃털 다듬기, 기지개…… 처음 보는 행동을 찾으면 관찰일지에 적어 두고 1코인을 주마.', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
@@ -3969,6 +3977,8 @@
     quizAsk() { return askQuiz(true); },
     quizState() { return Object.assign({}, quizToday(), { done: quizToday().done.length }); },
     told() { return Object.assign({}, state.told); },
+    flowers() { const f = world.scenery.parts.flowers; return { on: f.visible, n: f.children[0].count }; },
+    tellOnceNow(k) { if (k) delete state.told[k]; tellOnce(); return this.grannyText(); },
     tellOnce() { tellOnce(); return Object.assign({}, state.told); },
         cursor() { return { kind: curKind, css: canvas.style.cursor }; },
     setCursorKind(k) { setCur(k, true); return canvas.style.cursor; },

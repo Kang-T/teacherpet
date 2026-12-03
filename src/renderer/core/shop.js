@@ -81,8 +81,9 @@
     { id: 'sand', kind: 'ground', name: '모래마당', icon: '🏖️', price: 16, near: '#D9C58C', mid: '#E4D3A2', far: '#EFE3C2', tuft: null },
     { id: 'autumn', kind: 'ground', name: '단풍 마당', icon: '🍁', price: 20, near: '#B5A05A', mid: '#C4AE68', far: '#D8C590', tuft: '#E0843A' },
     { id: 'pebble', kind: 'ground', name: '자갈 마당', icon: '🪨', price: 22, near: '#B6AFA2', mid: '#C4BEB2', far: '#D6D1C6', tuft: null },
-    { id: 'clover', kind: 'ground', name: '클로버밭', icon: '🍀', price: 24, near: '#5FA85A', mid: '#74B968', far: '#9BD189', tuft: '#7FCB63' },
-    { id: 'flowerfield', kind: 'ground', name: '꽃밭', icon: '🌷', price: 35, near: '#79B85A', mid: '#8CC76A', far: '#B4DB92', tuft: '#F4A6C0' },
+    { id: 'clover', kind: 'ground', name: '클로버밭', icon: '🍀', price: 24, near: '#5FA85A', mid: '#74B968', far: '#9BD189', tuft: '#7FCB63', bloom: { colors: ['#FFFFFF', '#F4EEF6'], n: 0.35 } },
+    // bloom — 마당에 피는 꽃 (n: 1 이면 가득). 꽃밭이 풀잎 색만 바뀌어 '너무 조금씩'이라는 편지가 왔다 (2026-10-13)
+    { id: 'flowerfield', kind: 'ground', name: '꽃밭', icon: '🌷', price: 35, near: '#79B85A', mid: '#8CC76A', far: '#B4DB92', tuft: '#7CC05C', bloom: { colors: ['#F4A6C0', '#FFE07A', '#FFFFFF', '#E58FB6', '#B9A4F0'], n: 1 } },
     { id: 'snow', kind: 'ground', name: '눈 마당', icon: '❄️', price: 15, near: '#EEF2F6', mid: '#E6ECF2', far: '#F5F8FA', tuft: null, season: 'christmas' },
   ];
 
