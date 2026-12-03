@@ -1405,10 +1405,13 @@
       T.addBird('rooster', '꼬꼬수탉');
       let said = '';
       // 할머니 말은 한 글자씩 나온다 — 부른 뒤 글이 다 찰 때까지 기다린다
-      for (let i = 0; i < 6 && !/꾹꾹/.test(said); i++) {
+      // 느린 CI 에서는 다 나오기까지 한참 걸린다 — 수탉 말이 시작되면 끝까지 기다린다(닫고 다시 부르면 '한 번만'이라 다시 안 나온다)
+      for (let i = 0; i < 6 && !/수탉이 있어야/.test(said); i++) {
         T.grannyClose(); await wait(200); T.tellOnceNow(i === 0 ? 'rooster' : null);
-        for (let k = 0; k < 40 && !/꾹꾹/.test(said = T.grannyText()); k++) await wait(150);
+        for (let k = 0; k < 40 && !/수탉이 있어야/.test(said = T.grannyText()); k++) await wait(150);
       }
+      const tw = Date.now();
+      while (Date.now() - tw < 20000 * SLOW && !/꾹꾹/.test(said = T.grannyText())) await wait(200);
       ok('수탉이 생기면 할머니가 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && /꾹꾹/.test(said), said.slice(0, 40));
       T.grannyClose(); await wait(200);
       T.tellOnceNow(); await wait(1500);
