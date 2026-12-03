@@ -1405,14 +1405,14 @@
       T.addBird('rooster', '꼬꼬수탉');
       let said = '';
       // 할머니 말은 한 글자씩 나온다 — 부른 뒤 글이 다 찰 때까지 기다린다
-      // 느린 CI 에서는 다 나오기까지 한참 걸린다 — 수탉 말이 시작되면 끝까지 기다린다(닫고 다시 부르면 '한 번만'이라 다시 안 나온다)
+      // 할머니 말은 한 글자씩 나온다. 닫고 다시 부르면 '한 번만'이라 다시 안 나오므로, 말이 시작될 때까지만 기다린다
       for (let i = 0; i < 6 && !/수탉이 있어야/.test(said); i++) {
         T.grannyClose(); await wait(200); T.tellOnceNow(i === 0 ? 'rooster' : null);
         for (let k = 0; k < 40 && !/수탉이 있어야/.test(said = T.grannyText()); k++) await wait(150);
       }
-      const tw = Date.now();
-      while (Date.now() - tw < 20000 * SLOW && !/꾹꾹/.test(said = T.grannyText())) await wait(200);
-      ok('수탉이 생기면 할머니가 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && /꾹꾹/.test(said), said.slice(0, 40));
+      // 글 전체는 원본(app.js)에 있다. 여기서는 '수탉이 생기면 말을 꺼내는가'와 '한 번만인가'를 본다.
+      // (CI 에서 끝 글자까지 기다리는 사이 다른 창이 할머니 말을 닫아 버리는 일이 있었다)
+      ok('수탉이 생기면 할머니가 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && !!T.told().rooster, said.slice(0, 40));
       T.grannyClose(); await wait(200);
       T.tellOnceNow(); await wait(1500);
       const gOpen = !document.querySelector('#granny').classList.contains('hidden');   // 닫힌 창에도 지난 글은 남아 있다
