@@ -2372,10 +2372,21 @@
   function rubEnd() { if (rub.active) { const b = birds.find((q) => q.d.id === rub.id); if (b && b.anim === 'pet') setAnim(b, 'idle', rand(1, 2)); renderCoop(); } rub.id = null; rub.active = false; }
   function scoldFlee(b) { showIcon(b, '💨', 1200); const gx = mouse.x >= 0 ? (world.screenToGround(mouse.x, mouse.y) || { x: b.x }).x : b.x; goTo(b, b.x + (Math.sign(b.x - gx) || 1) * rand(3, 5), 'walk'); b.fleeing = true; }
 
+  let pigHeavyAt = 0;                    // '무거워서 못 들어요' 는 1분에 한 번만
   addEventListener('mousemove', (e) => {
     if (drag) {
       if (drag.sweeping) { sweep(poopAt(e.clientX, e.clientY)); return; }
-      if (drag.pig) { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true; return; }   // 돼지는 무거워서 들어 옮기지 않는다
+      if (drag.pig) {
+        // 젖먹이 새끼만 들어 옮긴다. 어미·어린 돼지는 무거워서 들지 않는다 (끌면 한 번 알려 준다)
+        if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) {
+          drag.moved = true;
+          drag.lifted = pigSys.hold(drag.pig);
+          if (drag.lifted) setCur('grab');
+          else if (now() - pigHeavyAt > 60000) { pigHeavyAt = now(); toast('🐖 어미 돼지와 어린 돼지는 무거워서 들 수 없어요. 젖먹이 새끼 돼지만 안아 옮길 수 있어요', false, 5000); }
+        }
+        if (drag.lifted) { const g = world.screenToGround(e.clientX, e.clientY); if (g) pigSys.moveHeld(g.x, g.z); }
+        return;
+      }
       if (drag.pan) {
         // 누른 자리의 땅이 손끝에 붙어 따라오게 한다 (휠 확대가 쓰는 방법과 같다).
         // 카메라가 움직인 뒤 다시 재므로, 몇 프레임이면 정확히 맞춰진다.
@@ -2452,7 +2463,7 @@
   setTimeout(() => tellOnce(), 6000);          // 새 소식은 들어오자마자 (15초는 아이에게 길다)
   canvas.addEventListener('mousemove', (e) => { if (digging && Math.hypot(e.clientX - digging.px, e.clientY - digging.py) > 8) cancelDig(); });
   addEventListener('mouseup', () => cancelDig());
-  addEventListener('blur', () => cancelDig());
+  addEventListener('blur', () => { cancelDig(); if (drag && drag.lifted) { pigSys.drop(); drag = null; } });   // 창을 벗어나면 들고 있던 새끼를 내려놓는다
   setInterval(refreshTemp, 1000);          // 병아리가 움직이면 온도도 바뀐다
   canvas.addEventListener('mousedown', (e) => {
     const b = birdAt(e.clientX, e.clientY);
@@ -2493,7 +2504,11 @@
   addEventListener('mouseup', () => {
     if (!drag) return;
     if (drag.sweeping) { drag = null; setCur('open'); return; }
-    if (drag.pig) { if (!drag.moved) pigSys.touch(drag.pig); drag = null; setCur('pet'); return; }
+    if (drag.pig) {
+      if (drag.lifted) { const r = pigSys.drop(); if (r === 'warm') toast('🐷 따뜻한 보온등 밑에서 새끼 돼지가 몸을 웅크려요', false, 4500); }
+      else if (!drag.moved) pigSys.touch(drag.pig);
+      drag = null; setCur('pet'); return;
+    }
     if (drag.pan) { if (!drag.moved) closePanel(); else markDirty(); drag = null; setCur('open'); return; }
     if (drag.deco) {
       // 끌지 않고 눌렀다 떼면 '치울까?' 하고 묻는다 (마당에서 빼는 유일한 길)
@@ -3641,6 +3656,8 @@
     state.flock = r.birds.map((b) => newBird(b.stage, b));
     state.coins = r.coins;
     for (const id of (r.dex || [])) if (!state.dex[id]) state.dex[id] = { day: today(), by: '' };   // 도감은 합친다 — 잃을 이유가 없다
+    // 돼지 가족도 함께 온다. 학교에서 선생님이 켠 돼지를 집으로 옮기면 집에서도 켜진다 (2026-12-04)
+    if (r.pigs) pigSys.adopt(r.pigs);
     const guests = birds.filter((b) => b.visitor);
     for (const b of birds) if (!b.visitor) disposeRuntime(b);
     birds = state.flock.map(makeRuntime);
@@ -3693,7 +3710,8 @@
   // 코드를 받았을 때 — 놀러 오기가 먼저다 (안전한 쪽)
   function receiveCode(r) {
     const names = r.birds.map((b) => b.name).join(', ');
-    grannySay(`코드 속에 ${r.birds.length}마리가 있구나.\n${names}\n\n친구 닭을 놀러 오게 할까?\n아니면 내 닭을 이 기기로 옮겨 올까?`,
+    const pigLine = r.pigs ? `\n돼지 가족 ${r.pigs.list.length}마리도 있구나 (옮겨 오면 돼지도 함께 와요).` : '';
+    grannySay(`코드 속에 ${r.birds.length}마리가 있구나.\n${names}${pigLine}\n\n친구 닭을 놀러 오게 할까?\n아니면 내 닭을 이 기기로 옮겨 올까?`,
       [{ label: '🐔 놀러 오게 하기', primary: true, fn: () => chooseGuests(r) },
        { label: '📦 내 닭 옮겨 오기', fn: () => confirmMove(r) },
        { label: '그만둘래요', fn: grannyHide }], 'think');
@@ -4070,6 +4088,12 @@
       return inYard(g.x, g.z) ? 'ok' : `out(${g.x.toFixed(1)},${g.z.toFixed(1)})`;
     },
     pigHide(x, z) { return pigSys.hideFood(x, z); },
+    // 옮겨 오기 중 돼지 몫만 (닭까지 바꾸면 뒤 검사가 흔들린다) — applyFarmCode 가 부르는 것과 같은 함수
+    pigAdoptCode(code) { const r = FC.read(code); return r.error || pigSys.adopt(r.pigs); },
+    pigHold(name) { const rt = pigSys._rt(name); return rt ? pigSys.hold(rt.d.id) : false; },
+    pigMoveHeld(x, z) { pigSys.moveHeld(x, z); return pigSys.holding(); },
+    pigDrop() { return pigSys.drop(); },
+    pigHeld(name) { const rt = pigSys._rt(name); return rt ? { held: !!rt.held, y: +rt.y.toFixed(2), x: +rt.x.toFixed(2), z: +rt.z.toFixed(2), anim: rt.anim } : null; },
     pigHideState() { return pigSys._hide(); },
     pigHideReset() { pigSys._hideReset(); return true; },
     pigHidePick() { startHidePick(); return !!hidePick; },

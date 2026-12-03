@@ -8,6 +8,8 @@
 
   const VER = 1;
   const STAGES = ['egg', 'chick', 'young', 'hen', 'rooster'];
+  const PSTAGES = ['sow', 'piglet', 'grower'];
+  const pigSpots = () => (TP.pigs && TP.pigs.SPOTS) || [];
 
   // 사람이 옮겨 적을 수 있게 base64url 로 (+/= 는 헷갈린다)
   function toB64(s) {
@@ -44,6 +46,28 @@
     n = Math.max(0, Math.floor(Number(n) || 0));
     return L.filter((e, i) => Math.floor(n / 2 ** i) % 2 === 1).map((e) => e.id);
   }
+  // 돼지: [이름, 단계, 돌본 날, 새끼 뱀(1/0), 무늬 색 번호] · 몇 번째 새끼(l) · 이사 간 돼지 수(a)
+  function pigPart(state) {
+    const pg = state.pigs;
+    if (!pg || !pg.on || !Array.isArray(pg.list) || !pg.list.length) return null;
+    const cared = (d) => Object.keys(d.care || {}).filter((day) => day >= (d.stageSince || '') && (d.care[day] || {}).ate).length;
+    return {
+      l: pg.litters | 0, a: (pg.album || []).length,
+      s: pg.list.map((d) => [d.name || '', Math.max(0, PSTAGES.indexOf(d.stage)), cared(d), d.pregnant ? 1 : 0, Math.max(0, pigSpots().indexOf(d.spot))]),
+    };
+  }
+  function pigsFrom(p, today) {
+    if (!p || !Array.isArray(p.s) || !p.s.length) return null;
+    return {
+      litters: Math.max(0, p.l | 0), album: Math.min(200, Math.max(0, p.a | 0)),
+      list: p.s.slice(0, 12).map((r) => {
+        const n = Math.min(Math.max(0, r[2] | 0), 400), care = {};
+        for (let i = 0; i < n; i++) care[U.addDays(today, -(i + 1))] = { ate: true };
+        const stage = PSTAGES[r[1]] || 'piglet';
+        return { name: String(r[0] || '').slice(0, 12), stage, care, pregnant: stage === 'sow' && r[3] === 1, spot: pigSpots()[r[4] | 0] ?? null, stageSince: U.addDays(today, -n - 1) };
+      }),
+    };
+  }
   function make(state) {
     const flock = (state.flock || []).filter((d) => d.stage !== 'egg');
     if (!flock.length) return null;
@@ -52,6 +76,8 @@
       c: Math.round(state.coins || 0),
       // 행동 도감 — 찾은 칸을 비트로 (학교 크롬북에서 모은 도감이 집에서 사라지지 않게). 없으면 옛 코드와 같다.
       ...(dexBits(state) ? { x: dexBits(state) } : {}),
+      // 돼지 가족 (2026-12-04) — 선생님이 켠 농장만. 옛 코드에는 없고, 옛 기기는 이 칸을 모른 채 넘어간다.
+      ...(pigPart(state) ? { p: pigPart(state) } : {}),
       b: flock.map((d) => [
         d.name || '',
         Math.max(0, STAGES.indexOf(d.stage)),
@@ -88,7 +114,7 @@
         stageSince: U.addDays(today, -Math.min(r[4] | 0, 400) - 1),
       };
     });
-    return { coins: Math.max(0, body.c | 0), birds, dex: dexFrom(body.x) };
+    return { coins: Math.max(0, body.c | 0), birds, dex: dexFrom(body.x), pigs: pigsFrom(body.p, today) };
   }
 
   // ── 놀러 가기 코드 (짧은 코드) ──

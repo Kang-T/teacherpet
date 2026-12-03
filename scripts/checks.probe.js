@@ -1285,6 +1285,21 @@
         ok('도감에 "코로 먹이 찾기" 칸이 있다', window.TP.dex.LIST.some((e) => e.id === 'pig_find'), '');
         T.grannyClose();
       }
+      // 새끼 돼지 들어 옮기기 (2026-12-04) — 젖먹이만, 어미는 못 든다
+      {
+        const kids0 = T.pigs().list.filter((q) => q.stage === 'piglet');
+        ok('어미 돼지는 들 수 없다', T.pigHold(sowName) === false, '');
+        if (kids0.length) {
+          const kn = kids0[0].name, w0 = D.world();
+          ok('젖먹이 새끼 돼지는 들 수 있다', T.pigHold(kn) === true, JSON.stringify(T.pigHeld(kn)));
+          T.pigMoveHeld(w0.xMin + 4, -6); await wait(150);
+          const up = T.pigHeld(kn);
+          ok('들고 있으면 손을 따라 떠서 움직인다', up.held && up.y > 0.5 && Math.abs(up.x - (w0.xMin + 4)) < 0.6, JSON.stringify(up));
+          const r = T.pigDrop(); await wait(1500);
+          const dn = T.pigHeld(kn);
+          ok('내려놓으면 땅에 내려와 어미에게 간다', !dn.held && dn.y === 0 && (r === 'mom' || r === 'warm'), `${r} · ${JSON.stringify(dn)}`);
+        } else ok('젖먹이 새끼 돼지가 있다 (들어 옮기기 검사용)', false, JSON.stringify(T.pigs().list));
+      }
       // 두 번째 새끼 — 새끼들이 다 자라 이사 가면 어미가 또 새끼를 밴다 (2026-10-03)
       {
         T.pigDays(40); await wait(200);
@@ -1294,6 +1309,13 @@
         T.pigDays(6); await wait(200);
         const again = T.pigs(), kids2 = again.list.filter((q) => q.stage === 'piglet').length;
         ok('두 번째에도 새끼를 낳고(3~5마리), 몇 번째인지 센다', kids2 >= 3 && kids2 <= 5 && again.litters === 2, `새끼 ${kids2}마리 · ${again.litters}번째`);
+        // 농장 코드로 돼지 가족도 다른 기기로 간다 (2026-12-04)
+        const code = T.farmCode(), rd = T.readFarmCode(code);
+        ok('농장 코드에 돼지 가족이 함께 담긴다', !!rd.pigs && rd.pigs.list.length === again.list.length && rd.pigs.litters === 2 && rd.pigs.list.some((q) => q.stage === 'sow'), JSON.stringify(rd.pigs && { n: rd.pigs.list.length, l: rd.pigs.litters, a: rd.pigs.album }));
+        T.pigEnable(false);
+        const got = T.pigAdoptCode(code); await wait(300);
+        const back = T.pigs();
+        ok('돼지가 꺼진 기기에서 코드를 받으면 돼지가 켜지고 가족이 그대로 온다', back.on && back.list.length === again.list.length && back.litters === 2 && back.album === again.album, `${got} · ${JSON.stringify({ on: back.on, n: back.list.length, l: back.litters, a: back.album })}`);
         const askQ = window.TP.granny.ASK.find((q) => /또 새끼/.test(q.q));
         ok('"어떻게 또 새끼를 배요?"에 짧게 답하고 선생님께 넘긴다', !!askQ && /아빠 돼지/.test(askQ.a) && /선생님/.test(askQ.a), askQ ? askQ.a.slice(0, 30) : '');
         T.grannyClose();

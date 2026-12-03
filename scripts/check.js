@@ -134,7 +134,8 @@ function connect(url) {
   // 2) 디버깅 포트를 기다린다
   const portFile = path.join(profile, 'DevToolsActivePort');
   let wsUrl = null;
-  for (let i = 0; i < 150; i++) {
+  // 깃허브 서버의 크롬이 15초 안에 안 뜬 적이 있다 (2026-12-04) — 60초까지 기다린다
+  for (let i = 0; i < 600; i++) {
     await new Promise((r) => setTimeout(r, 100));
     if (fs.existsSync(portFile)) {
       const [p, sub] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
