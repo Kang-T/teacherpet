@@ -19,6 +19,15 @@
     const topBits = [];                       // 볏·머리털 — 머리를 덮는 모자를 쓰면 숨긴다 (모자를 뚫고 나오면 이상하다)
     function registerComb(m) { m.userData.base = m.color.clone(); combMats.push(m); return m; }
     function registerDull(m) { m.userData.base = m.color.clone(); dullMats.push(m); return m; }
+    const glbKey = opts.glbKey && global.TP_MODELS && global.TP_MODELS.has(opts.glbKey) ? opts.glbKey : null;
+    const glbPart = (name, extra) => glbKey ? global.TP_MODELS.getPart(glbKey, name, extra) : null;
+    const GLB_LAYOUT = {
+      chick:   { eye: [0.29, 0.62, 0.56], eyeRotY: 0.96, eyeR: 0.115, beakTop: [0, 0.49, 0.76], beakBot: [0, 0.44, 0.74], beakLen: 0.22, neck: [0, 0.68, 0.24], wing: [0.56, 0.50, -0.04], hat: [0, 0.98, 0.30], hatScale: 0.56, browY: 0.76, heldZ: 0.94, leg: [0.24, 0.58, 0.0] },
+      young:   { eye: [0.23, 0.79, 0.49], eyeRotY: 1.02, eyeR: 0.095, beakTop: [0, 0.69, 0.67], beakBot: [0, 0.64, 0.65], beakLen: 0.26, neck: [0, 0.70, 0.26], wing: [0.58, 0.54, -0.08], hat: [0, 1.09, 0.28], hatScale: 0.48, browY: 0.92, heldZ: 0.88, leg: [0.25, 0.62, -0.04] },
+      hen:     { eye: [0.22, 0.85, 0.48], eyeRotY: 1.04, eyeR: 0.092, beakTop: [0, 0.75, 0.66], beakBot: [0, 0.70, 0.64], beakLen: 0.27, neck: [0, 0.74, 0.28], wing: [0.64, 0.56, -0.10], hat: [0, 1.15, 0.28], hatScale: 0.46, browY: 0.97, heldZ: 0.88, leg: [0.27, 0.62, -0.05] },
+      rooster: { eye: [0.22, 0.97, 0.50], eyeRotY: 1.04, eyeR: 0.092, beakTop: [0, 0.87, 0.69], beakBot: [0, 0.81, 0.67], beakLen: 0.29, neck: [0, 0.78, 0.28], wing: [0.65, 0.60, -0.10], hat: [0, 1.28, 0.30], hatScale: 0.46, browY: 1.09, heldZ: 0.92, leg: [0.28, 0.66, -0.04] },
+    };
+    const L = glbKey ? (GLB_LAYOUT[glbKey] || GLB_LAYOUT.chick) : null;
     const mat = (color, extra = {}) => registerDull(new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.9, metalness: 0, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xFFFFFF), 0.5) }, extra)));
     const hard = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.5, metalness: 0 }, extra));
     const S = (r, w = 32, h = 24) => new THREE.SphereGeometry(r, w, h);
@@ -27,76 +36,138 @@
     const root = new THREE.Group(); group.add(root);   // 점프·찌그러짐
     const bodyPivot = new THREE.Group(); root.add(bodyPivot); bodyPivot.position.y = 0.55;
 
-    // 몸통 (달걀형)
-    const body = new THREE.Mesh(S(0.9), mat(P.body)); body.scale.set(1, 0.95, 1.02); body.position.y = 0.42; body.castShadow = true; bodyPivot.add(body);
-    const belly = new THREE.Mesh(S(0.7), mat(P.belly)); belly.scale.set(1, 0.85, 0.5); belly.position.set(0, 0.2, 0.58); bodyPivot.add(belly);
+    // 몸통 (달걀형 — GLB는 배 색상이 버텍스 컬러에 통합됨)
+    const bodyGlb = glbPart('chick_body');
+    const body = bodyGlb || new THREE.Mesh(S(0.9), mat(P.body));
+    if (bodyGlb) registerDull(body.material);
+    else {
+      body.scale.set(1, 0.95, 1.02); body.position.y = 0.42;
+      const belly = new THREE.Mesh(S(0.7), mat(P.belly)); belly.scale.set(1, 0.85, 0.5); belly.position.set(0, 0.2, 0.58); bodyPivot.add(belly);
+    }
+    body.castShadow = true; bodyPivot.add(body);
     // 날개
     const wings = [];
     for (const side of [-1, 1]) {
-      const pivot = new THREE.Group(); pivot.position.set(side * 0.74, 0.7, -0.02); bodyPivot.add(pivot);
-      const w = new THREE.Mesh(S(0.4), mat(P.body)); w.scale.set(0.42, 0.95, 0.7); w.position.set(side * 0.1, -0.36, 0.05); w.castShadow = true; pivot.add(w);
+      const pivot = new THREE.Group(); pivot.position.set(side * (L ? L.wing[0] : 0.74), L ? L.wing[1] : 0.7, L ? L.wing[2] : -0.02); bodyPivot.add(pivot);
+      const wGlb = glbPart(side < 0 ? 'chick_wing_L' : 'chick_wing_R');
+      const w = wGlb || new THREE.Mesh(S(0.4), mat(P.body));
+      if (wGlb) registerDull(w.material);
+      else { w.scale.set(0.42, 0.95, 0.7); w.position.set(side * 0.1, -0.36, 0.05); }
+      w.castShadow = true; pivot.add(w);
       wings.push(pivot);
     }
     // 꼬리 (닭용)
     if (P.tail) {
-      const n = P.tail > 1 ? 5 : 3;
-      for (let i = 0; i < n; i++) {
-        const col = P.tail > 1 ? [0x2F6B4F, 0x1F4E3A, 0x3E7D5A, 0x24523F, 0x2F6B4F][i] : P.body;
-        const f = new THREE.Mesh(S(0.24), P.tail > 1 ? hard(col, { roughness: 0.5 }) : mat(col)); f.scale.set(0.32, 1.35 * P.tail, 0.55);
-        const spread = (i - (n - 1) / 2) * 0.16;
-        f.position.set(spread, 0.95 + P.tail * 0.35 - Math.abs(spread) * 0.4, -0.95 - Math.abs(spread) * 0.2); f.rotation.x = -0.75 + Math.abs(spread) * 0.3; f.rotation.z = spread * 0.9; bodyPivot.add(f);
+      const tailGlb = glbPart('chick_tail');
+      if (tailGlb) {
+        if (P.tail <= 1) registerDull(tailGlb.material);
+        bodyPivot.add(tailGlb);
+      } else {
+        const n = P.tail > 1 ? 5 : 3;
+        for (let i = 0; i < n; i++) {
+          const col = P.tail > 1 ? [0x2F6B4F, 0x1F4E3A, 0x3E7D5A, 0x24523F, 0x2F6B4F][i] : P.body;
+          const f = new THREE.Mesh(S(0.24), P.tail > 1 ? hard(col, { roughness: 0.5 }) : mat(col)); f.scale.set(0.32, 1.35 * P.tail, 0.55);
+          const spread = (i - (n - 1) / 2) * 0.16;
+          f.position.set(spread, 0.95 + P.tail * 0.35 - Math.abs(spread) * 0.4, -0.95 - Math.abs(spread) * 0.2); f.rotation.x = -0.75 + Math.abs(spread) * 0.3; f.rotation.z = spread * 0.9; bodyPivot.add(f);
+        }
       }
     }
-    if (P.ruff) { const r = new THREE.Mesh(S(0.86), mat(P.ruff)); r.scale.set(1.0, 0.42, 0.98); r.position.set(0, 1.08, 0.28); bodyPivot.add(r); }
+    if (P.ruff) {
+      const ruffGlb = glbPart('chick_ruff');
+      if (ruffGlb) { registerDull(ruffGlb.material); bodyPivot.add(ruffGlb); }
+      else { const r = new THREE.Mesh(S(0.86), mat(P.ruff)); r.scale.set(1.0, 0.42, 0.98); r.position.set(0, 1.08, 0.28); bodyPivot.add(r); }
+    }
     // 머리
-    const neck = new THREE.Group(); neck.position.set(0, 1.0, 0.28); bodyPivot.add(neck);
+    const neck = new THREE.Group(); neck.position.set(L ? L.neck[0] : 0, L ? L.neck[1] : 1.0, L ? L.neck[2] : 0.28); bodyPivot.add(neck);
     const head = new THREE.Group(); neck.add(head);
-    const skull = new THREE.Mesh(S(0.98), mat(P.body)); skull.position.y = 0.6; skull.castShadow = true; head.add(skull);
+    const skullGlb = glbPart('chick_skull');
+    const skull = skullGlb || new THREE.Mesh(S(0.98), mat(P.body));
+    if (skullGlb) registerDull(skull.material);
+    else skull.position.y = 0.6;
+    skull.castShadow = true; head.add(skull);
     // 눈
     const eyes = [];
     for (const side of [-1, 1]) {
-      const eye = new THREE.Group(); eye.position.set(side * 0.4, 0.7, 0.8); eye.rotation.y = side * 0.35; head.add(eye);
-      const ball = new THREE.Mesh(S(0.24), hard(P.eye, { roughness: 0.12 })); eye.add(ball);
-      const hl = new THREE.Mesh(S(0.085), hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: 0.8 })); hl.position.set(-0.07 * side + 0.03, 0.1, 0.19); eye.add(hl); eye.userData.hl = hl;
-      const hl2 = new THREE.Mesh(S(0.04), hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: 0.7 })); hl2.position.set(0.07 * side, -0.09, 0.2); eye.add(hl2); eye.userData.hl2 = hl2;
+      const eye = new THREE.Group();
+      eye.position.set(side * (L ? L.eye[0] : 0.4), L ? L.eye[1] : 0.7, L ? L.eye[2] : 0.8);
+      eye.rotation.y = side * (L ? L.eyeRotY : 0.35); head.add(eye);
+      const tag = side < 0 ? 'L' : 'R';
+      const ball = glbPart(`chick_eye_${tag}`) || new THREE.Mesh(S(0.24), hard(P.eye, { roughness: 0.12 })); eye.add(ball);
+      const hlGeo = L ? new THREE.SphereGeometry(L.eyeR * 0.22, 6, 4) : S(0.085);
+      const hl2Geo = L ? new THREE.SphereGeometry(L.eyeR * 0.12, 6, 4) : S(0.04);
+      const hl = new THREE.Mesh(hlGeo, hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.55 : 0.8 }));
+      hl.position.set(L ? (-0.025 * side) : (-0.07 * side + 0.03), L ? L.eyeR * 0.32 : 0.1, L ? L.eyeR * 0.88 : 0.19);
+      eye.add(hl); eye.userData.hl = hl;
+      const hl2 = new THREE.Mesh(hl2Geo, hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.35 : 0.7 }));
+      hl2.position.set(L ? (0.025 * side) : (0.07 * side), L ? -L.eyeR * 0.28 : -0.09, L ? L.eyeR * 0.88 : 0.2);
+      eye.add(hl2); eye.userData.hl2 = hl2;
       // 눈꺼풀: 위(졸림·화남)와 아래(웃음)에서 덮는 반구
-      const lidMat = mat(P.body);
-      const lidTop = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lidMat); lidTop.rotation.x = -Math.PI; lidTop.position.z = -0.01; eye.add(lidTop); eye.userData.lidTop = lidTop;
-      const lidBot = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lidMat); lidBot.position.z = -0.01; eye.add(lidBot); eye.userData.lidBot = lidBot;
+      const lidTopGlb = glbPart(`chick_lid_top_${tag}`);
+      const lidBotGlb = glbPart(`chick_lid_bot_${tag}`);
+      const lidMat = lidTopGlb ? registerDull(lidTopGlb.material) : mat(P.body);
+      const lidTop = lidTopGlb || new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
+      if (lidBotGlb) registerDull(lidBotGlb.material);
+      const lidBot = lidBotGlb || new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
+      lidTop.position.z = -0.01; eye.add(lidTop); eye.userData.lidTop = lidTop;
+      lidBot.position.z = -0.01; eye.add(lidBot); eye.userData.lidBot = lidBot;
       lidTop.rotation.x = -Math.PI * 0.5 - 1.6; lidBot.rotation.x = Math.PI * 0.5 + 1.6; // 기본: 활짝
       // 눈썹
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.07), hard(0x8B5A2B)); brow.position.set(side * 0.4, 1.06, 0.8); brow.rotation.y = side * 0.35; brow.visible = false; head.add(brow); eye.userData.brow = brow;
-      const tear = new THREE.Mesh(S(0.07), hard(0x7EC8FF, { roughness: 0.2, transparent: true, opacity: 0.9 })); tear.scale.set(0.8, 1.3, 0.8); tear.position.set(side * 0.12, -0.3, 0.16); tear.visible = false; eye.add(tear); eye.userData.tear = tear;
+      const brow = new THREE.Mesh(L ? new THREE.BoxGeometry(0.18, 0.045, 0.04) : new THREE.BoxGeometry(0.34, 0.09, 0.07), hard(0x6B4423));
+      brow.position.set(side * (L ? L.eye[0] : 0.4), L ? L.browY : 1.06, L ? L.eye[2] : 0.8); brow.rotation.y = side * (L ? L.eyeRotY : 0.35); brow.visible = false; head.add(brow); eye.userData.brow = brow;
+      const tearGeo = L ? new THREE.SphereGeometry(0.04, 6, 4) : S(0.07);
+      const tear = new THREE.Mesh(tearGeo, hard(0x7EC8FF, { roughness: 0.2, transparent: true, opacity: 0.9 })); tear.scale.set(0.8, 1.3, 0.8); tear.position.set(side * (L ? 0.06 : 0.12), L ? -0.14 : -0.3, L ? 0.09 : 0.16); tear.visible = false; eye.add(tear); eye.userData.tear = tear;
       eyes.push(eye);
-      const cheek = new THREE.Mesh(S(0.2), hard(P.cheek, { transparent: true, opacity: 0.5, roughness: 1 })); cheek.scale.set(1, 0.7, 0.3); cheek.position.set(side * 0.62, 0.42, 0.72); head.add(cheek); eye.userData.cheek = cheek;
+      const cheekGlb = glbPart(`chick_cheek_${tag}`, { transparent: true, opacity: 0, roughness: 1 });
+      const cheek = cheekGlb || new THREE.Mesh(S(0.2), hard(P.cheek, { transparent: true, opacity: 0.5, roughness: 1 }));
+      if (!cheekGlb) cheek.scale.set(1, 0.7, 0.3);
+      else cheek.visible = false;
+      cheek.position.set(side * (L ? L.eye[0] + 0.04 : 0.62), L ? L.eye[1] - 0.12 : 0.42, L ? L.eye[2] - 0.05 : 0.72); head.add(cheek); eye.userData.cheek = cheek;
     }
-    // 부리 (위/아래)
-    const beakTop = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 24), hard(P.beak, { roughness: 0.45 })); beakTop.rotation.x = Math.PI / 2; beakTop.position.set(0, 0.5, 1.1); head.add(beakTop);
-    const beakBot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 24), hard(0xE0761F, { roughness: 0.45 })); beakBot.rotation.x = Math.PI / 2; beakBot.position.set(0, 0.42, 1.05); head.add(beakBot);
+    // 부리 (위/아래 — GLB 부리는 +Z가 정면이라 기본 회전각이 0이다)
+    const beakBaseRotX = glbKey ? 0 : Math.PI / 2;
+    const beakTop = glbPart('chick_beak_top') || new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 24), hard(P.beak, { roughness: 0.45 }));
+    beakTop.rotation.x = beakBaseRotX; beakTop.position.set(L ? L.beakTop[0] : 0, L ? L.beakTop[1] : 0.5, L ? L.beakTop[2] : 1.1); head.add(beakTop);
+    const beakBot = glbPart('chick_beak_bot') || new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 24), hard(0xE0761F, { roughness: 0.45 }));
+    beakBot.rotation.x = beakBaseRotX; beakBot.position.set(L ? L.beakBot[0] : 0, L ? L.beakBot[1] : 0.42, L ? L.beakBot[2] : 1.05); head.add(beakBot);
     // 부리에 문 벌레 (물고 달아나기)
-    const heldWorm = new THREE.Group(); heldWorm.position.set(0, 0.42, 1.25); heldWorm.visible = false; head.add(heldWorm);
+    const heldWorm = new THREE.Group(); heldWorm.position.set(0, L ? L.beakBot[1] : 0.42, L ? L.heldZ : 1.25); heldWorm.visible = false; head.add(heldWorm);
     for (let i = 0; i < 5; i++) {
-      const seg = new THREE.Mesh(S(0.075 - i * 0.006), hard(i ? 0xF29AA6 : 0xE87F8E, { roughness: 0.6 }));
+      const wGeo = glbKey ? new THREE.SphereGeometry(0.075 - i * 0.006, 6, 4) : S(0.075 - i * 0.006);
+      const seg = new THREE.Mesh(wGeo, hard(i ? 0xF29AA6 : 0xE87F8E, { roughness: 0.6 }));
       seg.position.set((i - 2) * 0.1, 0, 0); heldWorm.add(seg);
     }
     // 머리털 / 볏
     if (P.comb) {
-      const n = 4;
-      for (let i = 0; i < n; i++) {
-        const k = 1 - Math.abs(i - (n - 1) / 2) / n; // 가운데가 크게
-        const c = new THREE.Mesh(S(0.19 * P.comb * (0.7 + k * 0.6)), registerComb(hard(0xE8323C, { roughness: 0.55 })));
-        c.scale.set(0.55, 1.25, 0.9); c.position.set(0, 1.45 + k * 0.12 * P.comb, 0.42 - i * 0.26); c.rotation.z = (i - (n - 1) / 2) * 0.12; head.add(c); topBits.push(c);
+      const combGlb = glbPart('chick_comb');
+      if (combGlb) { registerComb(combGlb.material); head.add(combGlb); topBits.push(combGlb); }
+      else {
+        const n = 4;
+        for (let i = 0; i < n; i++) {
+          const k = 1 - Math.abs(i - (n - 1) / 2) / n; // 가운데가 크게
+          const c = new THREE.Mesh(S(0.19 * P.comb * (0.7 + k * 0.6)), registerComb(hard(0xE8323C, { roughness: 0.55 })));
+          c.scale.set(0.55, 1.25, 0.9); c.position.set(0, 1.45 + k * 0.12 * P.comb, 0.42 - i * 0.26); c.rotation.z = (i - (n - 1) / 2) * 0.12; head.add(c); topBits.push(c);
+        }
       }
     } else {
-      for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 12), mat(0xF2C230)); t.position.set((i - 1) * 0.1, 1.62, -0.05 + (i - 1) * 0.05); t.rotation.z = (i - 1) * 0.35; t.rotation.x = -0.2; head.add(t); topBits.push(t); }
+      const tuftGlb = glbPart('chick_tuft');
+      if (tuftGlb) { registerDull(tuftGlb.material); head.add(tuftGlb); topBits.push(tuftGlb); }
+      else for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 12), mat(0xF2C230)); t.position.set((i - 1) * 0.1, 1.62, -0.05 + (i - 1) * 0.05); t.rotation.z = (i - 1) * 0.35; t.rotation.x = -0.2; head.add(t); topBits.push(t); }
     }
-    if (P.wattle) { const w = new THREE.Mesh(S(0.13 * P.wattle), registerComb(hard(0xE8323C, { roughness: 0.55 }))); w.scale.set(0.6, 1.2, 0.6); w.position.set(0, 0.2, 0.95); head.add(w); }
+    if (P.wattle) {
+      const wGlb = glbPart('chick_wattle');
+      if (wGlb) { registerComb(wGlb.material); head.add(wGlb); }
+      else { const w = new THREE.Mesh(S(0.13 * P.wattle), registerComb(hard(0xE8323C, { roughness: 0.55 }))); w.scale.set(0.6, 1.2, 0.6); w.position.set(0, 0.2, 0.95); head.add(w); }
+    }
     // 다리·발
     const legs = [];
     for (const side of [-1, 1]) {
-      const pivot = new THREE.Group(); pivot.position.set(side * 0.3, 0.6, 0.08); root.add(pivot);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.6, 12), hard(P.leg)); leg.position.y = -0.3; pivot.add(leg);
-      for (let t = -1; t <= 1; t++) { const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.36, 10), hard(P.leg)); toe.rotation.x = Math.PI / 2; toe.rotation.y = t * 0.55; toe.position.set(t * 0.13, -0.6, 0.16); pivot.add(toe); }
+      const pivot = new THREE.Group(); pivot.position.set(side * (L ? L.leg[0] : 0.3), L ? L.leg[1] : 0.6, L ? L.leg[2] : 0.08); root.add(pivot);
+      const legGlb = glbPart(side < 0 ? 'chick_leg_L' : 'chick_leg_R');
+      if (legGlb) pivot.add(legGlb);
+      else {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.6, 12), hard(P.leg)); leg.position.y = -0.3; pivot.add(leg);
+        for (let t = -1; t <= 1; t++) { const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.36, 10), hard(P.leg)); toe.rotation.x = Math.PI / 2; toe.rotation.y = t * 0.55; toe.position.set(t * 0.13, -0.6, 0.16); pivot.add(toe); }
+      }
       legs.push(pivot);
     }
     group.scale.setScalar(P.scale);
@@ -246,8 +317,8 @@
         const f = ((st.phase / (Math.PI * 2)) % 1 + 1) % 1;
         const back = f < 0.72 ? f / 0.72 : 1 - (f - 0.72) / 0.28;   // 천천히 뒤로 → 순간 앞으로
         st.bob = back;
-        neck.position.z = 0.28 - back * 0.34;
-        neck.position.y = 1.0 + back * 0.05;
+        neck.position.z = (L ? L.neck[2] : 0.28) - back * 0.26;
+        neck.position.y = (L ? L.neck[1] : 1.0) + back * 0.04;
       } else if (st.bob > 0.001) {
         st.bob = lerp(st.bob, 0, 1 - Math.exp(-dt * 10));
         neck.position.z = 0.28 - st.bob * 0.34; neck.position.y = 1.0 + st.bob * 0.05;
@@ -352,7 +423,7 @@
       head.rotation.z = lerp(head.rotation.z, targetRoll, 1 - Math.exp(-dt * 4));
 
       // 날개
-      let wing = 0.15;
+      let wing = L ? 0.02 : 0.15;
       if (a === 'walk') wing = 0.15 + Math.abs(sw) * 0.1;
       if (a === 'flap' || a === 'happy' || a === 'jump' || a === 'crow' || a === 'beg') wing = 0.6 + Math.sin(st.t * 22) * 0.55;
       if (a === 'walk' && run) wing = 0.5 + Math.abs(sw) * 0.35;
@@ -399,7 +470,7 @@
       const dull = Math.min(1, ctl.dull || 0);
       if (Math.abs((st.dull || 0) - dull) > 0.01) {
         st.dull = dull;
-        for (const m of dullMats) { m.color.copy(m.userData.base).lerp(new THREE.Color(0x8A7C66), dull * 0.45); m.sheen = 0.8 * (1 - dull * 0.8); }
+        for (const m of dullMats) { m.color.copy(m.userData.base).lerp(new THREE.Color(0x8A7C66), dull * 0.45); if ('sheen' in m) m.sheen = 0.8 * (1 - dull * 0.8); }
       }
       // 볏이 창백해진다 — 아픈 닭의 대표 신호
       if (Math.abs((st.illShown || 0) - (st.ill || 0)) > 0.02) {
@@ -420,9 +491,11 @@
         const botT = Math.PI * 0.5 + 1.6 - Math.min(1, smile) * 1.6;
         e.userData.lidTop.rotation.x = lerp(e.userData.lidTop.rotation.x, topT, 1 - Math.exp(-dt * 8));
         e.userData.lidBot.rotation.x = lerp(e.userData.lidBot.rotation.x, botT, 1 - Math.exp(-dt * 8));
+        e.userData.lidTop.visible = !(topT < -3.05 && Math.abs(e.userData.lidTop.rotation.x - topT) < 0.05);
+        e.userData.lidBot.visible = !(botT > 3.05 && Math.abs(e.userData.lidBot.rotation.x - botT) < 0.05);
         const br = e.userData.brow; br.visible = angry > 0.15 || sad > 0.15;
         const target = angry > 0.15 ? side * 0.75 * angry : -side * 0.65 * sad; // 안쪽 내려감(화) / 안쪽 올라감(슬픔)
-        br.rotation.z = lerp(br.rotation.z, target, 1 - Math.exp(-dt * 6)); br.position.y = 1.06 - angry * 0.12 + sad * 0.06;
+        br.rotation.z = lerp(br.rotation.z, target, 1 - Math.exp(-dt * 6)); br.position.y = (L ? L.browY : 1.06) - angry * (L ? 0.06 : 0.12) + sad * (L ? 0.03 : 0.06);
         e.userData.tear.visible = sad > 0.6 && Math.sin(st.t * 2) > -0.3;
         const covered = Math.max(smile, droop, angry * 0.6) > 0.7 || a === 'sleep';
         e.userData.hl.visible = !covered; e.userData.hl2.visible = !covered;
@@ -431,7 +504,7 @@
         e.scale.x = 1 + f * 0.2; e.scale.z = 1 + f * 0.2;
         e.userData.hl.scale.setScalar(1 - f * 0.45);
         e.userData.hl2.scale.setScalar(1 - f * 0.55);
-        e.userData.cheek.material.opacity = 0.12 + smile * 0.55;
+        if (!L) e.userData.cheek.material.opacity = 0.12 + smile * 0.55;
       }
       // 집중도 (커서를 노려볼 때)
       st.focus = lerp(st.focus || 0, (a === 'peckat' || a === 'cock' || a === 'gopeckat' || ctl.focus) ? 1 : 0, 1 - Math.exp(-dt * 7));
@@ -446,7 +519,7 @@
         : a === 'peckat' ? Math.max(0, Math.sin(st.t * 8)) * 0.35
         : a === 'tidbit' ? Math.max(0, Math.sin(st.t * 7)) * 0.4 : a === 'alert' ? Math.max(0, Math.sin(st.t * 5)) * 0.25 : 0;
       st.beakOpen = lerp(st.beakOpen, open, 1 - Math.exp(-dt * 20));
-      beakBot.rotation.x = Math.PI / 2 + st.beakOpen; beakTop.rotation.x = Math.PI / 2 - st.beakOpen * 0.3;
+      beakBot.rotation.x = beakBaseRotX + st.beakOpen; beakTop.rotation.x = beakBaseRotX - st.beakOpen * 0.3;
       // 문 벌레는 달릴 때 흔들린다
       heldWorm.visible = !!ctl.holdWorm;
       if (heldWorm.visible) { heldWorm.rotation.z = Math.sin(st.t * 16) * 0.5; heldWorm.rotation.y = Math.sin(st.t * 11) * 0.3; }
@@ -457,7 +530,8 @@
     // 머리에 붙여 두면 고개를 돌리고 숙일 때 저절로 같이 움직인다.
     // 겉모습만 바꾼다 — 어떤 수치도 건드리지 않는다.
     const hatSlot = new THREE.Group();
-    hatSlot.position.set(0, 1.42, 0.02);
+    hatSlot.position.set(L ? L.hat[0] : 0, L ? L.hat[1] : 1.42, L ? L.hat[2] : 0.02);
+    if (L) hatSlot.scale.setScalar(L.hatScale);
     head.add(hatSlot);
     let hatNow = null;
     function setHat(kind, spec) {
@@ -467,7 +541,7 @@
         const c = hatSlot.children.pop();
         c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       }
-      hatSlot.position.set(0, 1.42, 0.02);    // 리본·꽃이 옮겨 놓은 자리를 늘 되돌린다
+      hatSlot.position.set(L ? L.hat[0] : 0, L ? L.hat[1] : 1.42, L ? L.hat[2] : 0.02);    // 리본·꽃이 옮겨 놓은 자리를 늘 되돌린다
       for (const t of topBits) t.visible = true;
       if (!kind || !spec) return;
       const col = hard(spec.color, { roughness: 0.65 });
@@ -567,9 +641,10 @@
     // 부리 끝이 실제로 어디에 있는가 (검사에서 '커서를 쪼는가'를 재는 데 쓴다)
     function beakTip(out) {
       beakTop.updateWorldMatrix(true, false);
-      return (out || new THREE.Vector3(0, 0, 0.22)).set(0, 0, 0.22).applyMatrix4(beakTop.matrixWorld);
+      const bz = L ? L.beakLen : 0.22;
+      return (out || new THREE.Vector3(0, 0, bz)).set(0, L ? -0.04 : 0, bz).applyMatrix4(beakTop.matrixWorld);
     }
-    return { group, update, land, setHat, beakTip, state: st };
+    return { group, update, land, setHat, beakTip, state: st, source: glbKey ? 'glb' : 'procedural' };
   }
   global.TP_CHICK3D = { createChick };
 })(typeof window !== 'undefined' ? window : module.exports);

@@ -1,0 +1,24 @@
+"""Build all 5 low-poly chicken lifecycle .glb models in one Blender run."""
+import os
+import sys
+sys.path.insert(0, os.path.dirname(__file__))
+
+import build_egg
+import build_chick
+import build_young
+import build_hen
+import build_rooster
+import verify_glb
+
+
+def main():
+    build_egg.main()
+    build_chick.main()
+    build_young.main()
+    build_hen.main()
+    build_rooster.main()
+    verify_glb.main()
+
+
+if __name__ == "__main__":
+    main()

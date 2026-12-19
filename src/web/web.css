@@ -73,3 +73,5 @@ body.uiIdle #webbar { opacity: 0; transform: translateY(-8px); pointer-events: n
 /* 이어하기 / 새로 시작 */
 #welcome .wRow { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 #welcome .wRow button { flex: 1; max-width: 190px; white-space: nowrap; }
+
+#webbar button#wbLowPower { font-size: 18px; line-height: 1; padding: 10px 11px; border-radius: 999px; }

@@ -4,6 +4,7 @@
   const $ = (s) => document.querySelector(s);
 
   $('#wbMenu').addEventListener('click', () => window.__tpEmit('ui:toggle-menu'));
+  if ($('#wbLowPower')) $('#wbLowPower').addEventListener('click', () => window.__tpEmit('ui:toggle-lowpower'));
   for (const b of document.querySelectorAll('#webbar [data-size]')) {
     b.addEventListener('click', () => window.__tpEmit('pet:size', +b.dataset.size));
   }

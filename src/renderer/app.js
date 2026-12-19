@@ -2295,10 +2295,49 @@
   }
   let last = performance.now();
   let acc = 0;
+  let lastInputAt = performance.now();
+  let fpsWinStart = performance.now(), fpsFrames = 0;
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) {
+    window.addEventListener(ev, () => { lastInputAt = performance.now(); }, { passive: true });
+  }
+  function applyPerfMode() {
+    const lp = !!state.settings.lowPower;
+    const m2d = !!state.settings.mode2d;
+    if (world.setLowPower) world.setLowPower(lp);
+    if (world.setRenderMode) world.setRenderMode(m2d ? '2d' : '3d');
+    const btn = document.getElementById('wbLowPower');
+    if (btn) btn.classList.toggle('on', lp || m2d);
+    const lpEl = $('#lowPowerOn'), mEl = $('#mode2dOn');
+    if (lpEl) lpEl.checked = lp;
+    if (mEl) mEl.checked = m2d;
+  }
+  window.__tpContextLost = () => {
+    state.settings.mode2d = true; markDirty(); applyPerfMode();
+    toast('🖼️ 그래픽 호환을 위해 2D 모드로 전환했어요', true, 7000);
+  };
   function loop(t) {
-    const dt = Math.min(0.1, (t - last) / 1000); last = t; acc += dt;
-    if (acc >= 1 / 32) { for (const b of birds) update(b, acc); tickFollow(); draw(acc); acc = 0; }
-   requestAnimationFrame(loop);
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    if (document.hidden) { requestAnimationFrame(loop); return; }
+    acc += dt;
+    const idle = (t - lastInputAt) > 30000 && !birds.some((b) => (b.hatching || 0) > 0);
+    const targetFps = idle ? 12 : (state.settings.lowPower ? 24 : 32);
+    if (acc >= 1 / targetFps) {
+      for (const b of birds) update(b, acc);
+      tickFollow();
+      draw(acc);
+      acc = 0;
+      fpsFrames++;
+      const elapsed = t - fpsWinStart;
+      if (elapsed >= 5000) {
+        const avgFps = fpsFrames * 1000 / elapsed;
+        fpsWinStart = t; fpsFrames = 0;
+        if (!navigator.webdriver && !idle && visible && !state.settings.lowPower && !state.settings.mode2d && avgFps < 18) {
+          state.settings.lowPower = true; markDirty(); applyPerfMode();
+          toast('⚡ 화면이 느려 저사양 모드로 전환했어요', true, 7000);
+        }
+      }
+    }
+    requestAnimationFrame(loop);
   }
 
   // ---- 마우스 ----
@@ -3339,6 +3378,8 @@
     cared: () => { if (payAllowanceRef) payAllowanceRef(); },
   });
   $('#pigOn').addEventListener('change', (e) => { pigSys.enable(e.target.checked); renderSettings(); });
+  if ($('#lowPowerOn')) $('#lowPowerOn').addEventListener('change', (e) => { state.settings.lowPower = e.target.checked; markDirty(); applyPerfMode(); renderSettings(); });
+  if ($('#mode2dOn')) $('#mode2dOn').addEventListener('change', (e) => { state.settings.mode2d = e.target.checked; markDirty(); applyPerfMode(); renderSettings(); });
   // 닭장 메뉴의 돼지 가족 칸
   function renderPigs() {
     const box = $('#pigBox'); if (!box) return;
@@ -3449,6 +3490,8 @@
     $('#plainCursor').checked = !!state.settings.plainCursor;
     $('#fastGrow').checked = !!state.settings.fast;
     $('#pigOn').checked = pigSys.on();
+    if ($('#lowPowerOn')) $('#lowPowerOn').checked = !!state.settings.lowPower;
+    if ($('#mode2dOn')) $('#mode2dOn').checked = !!state.settings.mode2d;
     const cal = !!state.settings.useCalendar;
     $('#useCalendar').checked = cal;
     $('#pauseWeekends').checked = state.settings.pauseWeekends !== false;
@@ -3797,6 +3840,7 @@
     if (!panel.classList.contains('hidden')) renderCoop();
   }, 1200);
   api.on('ui:toggle-menu', togglePanel);
+  api.on('ui:toggle-lowpower', () => { state.settings.lowPower = !state.settings.lowPower; markDirty(); applyPerfMode(); toast(state.settings.lowPower ? '⚡ 저사양 모드를 켰어요' : '✨ 일반 3D 모드로 돌아왔어요', false, 3500); });
   api.on('pet:size', (s) => { state.settings.zoom = clamp(s / 4, 0.55, 2.2); markDirty(); resize(); });
   $('#chkDetail').checked = detailOn();
   $('#chkDetail').addEventListener('change', (e) => { state.settings.detail = e.target.checked; markDirty(); renderCoop(); });
@@ -3822,6 +3866,14 @@
       later0(() => toast(fastFromLink ? '🐣 선생님이 「수업용 빠르게」를 켜셨어요 — 며칠이면 한살이를 다 볼 수 있어요' : '🐢 「수업용 빠르게」를 껐어요', true, 8000), 2500);
     }
     C.setFast(!!state.settings.fast);
+    try {
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('low') === '1') state.settings.lowPower = true;
+      else if (qs.get('low') === '0') state.settings.lowPower = false;
+      if (qs.get('2d') === '1') state.settings.mode2d = true;
+      else if (qs.get('2d') === '0') state.settings.mode2d = false;
+    } catch (e) {}
+    applyPerfMode();
     // 자리 비운 시간만큼 배고픔·목마름 (시간당 4, 최대 40)
     // 주말·방학은 시간이 흐르지 않는다. 그리고 한 번에 12시간을 넘겨 흐르지 않는다.
     const awayH = SCH.effectiveAwayHours(state.lastSeen, now(), state);

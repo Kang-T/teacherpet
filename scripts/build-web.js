@@ -30,7 +30,7 @@ function copyDir(from, to, skip = []) {
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
-copyDir(SRC, OUT, ['assets', '안티그라비티_프롬프트.md']);   // 트레이 아이콘·작업 안내문은 웹에 싣지 않는다
+copyDir(SRC, OUT, ['assets', 'models', '안티그라비티_프롬프트.md']);   // 트레이 아이콘·작업 안내문은 웹에 싣지 않는다
 fs.copyFileSync(path.join(WEB, 'shim.js'), path.join(OUT, 'shim.js'));
 fs.copyFileSync(path.join(WEB, 'web.css'), path.join(OUT, 'web.css'));
 for (const f of ['privacy.html', 'school.html']) fs.copyFileSync(path.join(WEB, f), path.join(OUT, f));
@@ -40,6 +40,21 @@ for (const f of ['privacy.html', 'school.html']) fs.copyFileSync(path.join(WEB, 
 // CSP 를 connect-src 'none' 으로 잠글 수 없고, "아무것도 보내지 않는다"를 코드로 보증할 수 없다.
 const prices = JSON.parse(fs.readFileSync(path.join(SRC, 'prices.json'), 'utf8'));
 fs.writeFileSync(path.join(OUT, 'prices.data.js'), `window.__TP_PRICES=${JSON.stringify(prices)};\n`);
+
+// ---- 3D 모델(.glb)을 Base64 JS로 구워 넣는다 ----
+// connect-src 'none' 을 유지한 채 GLTFLoader.parse() 로 메모리 파싱하기 위함이다.
+const MODELS_DIR = path.join(SRC, 'models');
+const modelMap = {};
+if (fs.existsSync(MODELS_DIR)) {
+  for (const f of fs.readdirSync(MODELS_DIR).sort()) {
+    if (!f.endsWith('.glb')) continue;
+    const key = path.basename(f, '.glb');
+    modelMap[key] = fs.readFileSync(path.join(MODELS_DIR, f)).toString('base64');
+  }
+}
+fs.writeFileSync(path.join(OUT, 'models.data.js'), `window.__TP_MODELS=${JSON.stringify(modelMap)};\n`);
+const modelsKB = (fs.statSync(path.join(OUT, 'models.data.js')).size / 1024).toFixed(1);
+console.log(`models.data.js 생성 완료 — 모델 ${Object.keys(modelMap).length}개, ${modelsKB} KB`);
 
 // ---- index.html 을 웹용으로 ----
 let html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
@@ -59,11 +74,12 @@ html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,
 // CSP(default-src 'self')에서는 인라인 스크립트가 막힌다 — 전부 외부 파일로
 fs.writeFileSync(path.join(OUT, 'boot.js'), `window.__TP_VERSION=${JSON.stringify(pkg.version)};\n`);
 html = must(html, '<script src="vendor/three.global.js"></script>',
-  '<script src="boot.js"></script>\n<script src="prices.data.js"></script>\n<script src="shim.js"></script>\n<script src="vendor/three.global.js"></script>',
+  '<script src="boot.js"></script>\n<script src="prices.data.js"></script>\n<script src="models.data.js"></script>\n<script src="shim.js"></script>\n<script src="vendor/three.global.js"></script>',
   'three.js 스크립트 태그');
 // 화면 버튼 + 환영 카드 + 구름
 html = must(html, '<div id="stageHost"></div>', `<div id="stageHost"></div>
 <div id="webbar">
+  <button id="wbLowPower" title="저사양 모드 전환">⚡</button>
   <button id="wbMenu" title="닭장 열기">🐔</button>
   <input type="file" id="wbFile" accept="application/json" hidden>
   <button id="wbWipe" hidden></button>
@@ -166,3 +182,8 @@ fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
 const total = files.reduce((a, f) => a + fs.statSync(path.join(OUT, f.slice(2))).size, 0);
 console.log(`web/ 빌드 완료 — 파일 ${files.length}개, ${(total / 1024 / 1024).toFixed(2)} MB`);
+const MAX_BYTES = 5 * 1024 * 1024;
+if (total > MAX_BYTES) {
+  console.error(`예산 초과: web/ 총 용량 ${(total / 1024 / 1024).toFixed(2)} MB > 5.00 MB`);
+  process.exit(1);
+}
