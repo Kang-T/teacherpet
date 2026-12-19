@@ -21,13 +21,7 @@
     function registerDull(m) { m.userData.base = m.color.clone(); dullMats.push(m); return m; }
     const glbKey = opts.glbKey && global.TP_MODELS && global.TP_MODELS.has(opts.glbKey) ? opts.glbKey : null;
     const glbPart = (name, extra) => glbKey ? global.TP_MODELS.getPart(glbKey, name, extra) : null;
-    const GLB_LAYOUT = {
-      chick:   { eye: [0.29, 0.62, 0.56], eyeRotY: 0.96, eyeR: 0.115, beakTop: [0, 0.49, 0.76], beakBot: [0, 0.44, 0.74], beakLen: 0.22, neck: [0, 0.68, 0.24], wing: [0.56, 0.50, -0.04], hat: [0, 0.98, 0.30], hatScale: 0.56, browY: 0.76, heldZ: 0.94, leg: [0.24, 0.58, 0.0] },
-      young:   { eye: [0.23, 0.79, 0.49], eyeRotY: 1.02, eyeR: 0.095, beakTop: [0, 0.69, 0.67], beakBot: [0, 0.64, 0.65], beakLen: 0.26, neck: [0, 0.70, 0.26], wing: [0.58, 0.54, -0.08], hat: [0, 1.09, 0.28], hatScale: 0.48, browY: 0.92, heldZ: 0.88, leg: [0.25, 0.62, -0.04] },
-      hen:     { eye: [0.22, 0.85, 0.48], eyeRotY: 1.04, eyeR: 0.092, beakTop: [0, 0.75, 0.66], beakBot: [0, 0.70, 0.64], beakLen: 0.27, neck: [0, 0.74, 0.28], wing: [0.64, 0.56, -0.10], hat: [0, 1.15, 0.28], hatScale: 0.46, browY: 0.97, heldZ: 0.88, leg: [0.27, 0.62, -0.05] },
-      rooster: { eye: [0.22, 0.97, 0.50], eyeRotY: 1.04, eyeR: 0.092, beakTop: [0, 0.87, 0.69], beakBot: [0, 0.81, 0.67], beakLen: 0.29, neck: [0, 0.78, 0.28], wing: [0.65, 0.60, -0.10], hat: [0, 1.28, 0.30], hatScale: 0.46, browY: 1.09, heldZ: 0.92, leg: [0.28, 0.66, -0.04] },
-    };
-    const L = glbKey ? (GLB_LAYOUT[glbKey] || GLB_LAYOUT.chick) : null;
+    const L = null;
     const mat = (color, extra = {}) => registerDull(new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.9, metalness: 0, sheen: 0.8, sheenRoughness: 0.7, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xFFFFFF), 0.5) }, extra)));
     const hard = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.5, metalness: 0 }, extra));
     const S = (r, w = 32, h = 24) => new THREE.SphereGeometry(r, w, h);
@@ -93,8 +87,8 @@
       eye.rotation.y = side * (L ? L.eyeRotY : 0.35); head.add(eye);
       const tag = side < 0 ? 'L' : 'R';
       const ball = glbPart(`chick_eye_${tag}`) || new THREE.Mesh(S(0.24), hard(P.eye, { roughness: 0.12 })); eye.add(ball);
-      const hlGeo = L ? new THREE.SphereGeometry(L.eyeR * 0.22, 6, 4) : S(0.085);
-      const hl2Geo = L ? new THREE.SphereGeometry(L.eyeR * 0.12, 6, 4) : S(0.04);
+      const hlGeo = glbKey ? new THREE.SphereGeometry(0.085, 6, 4) : S(0.085);
+      const hl2Geo = glbKey ? new THREE.SphereGeometry(0.04, 6, 4) : S(0.04);
       const hl = new THREE.Mesh(hlGeo, hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.55 : 0.8 }));
       hl.position.set(L ? (-0.025 * side) : (-0.07 * side + 0.03), L ? L.eyeR * 0.32 : 0.1, L ? L.eyeR * 0.88 : 0.19);
       eye.add(hl); eye.userData.hl = hl;
@@ -114,13 +108,12 @@
       // 눈썹
       const brow = new THREE.Mesh(L ? new THREE.BoxGeometry(0.18, 0.045, 0.04) : new THREE.BoxGeometry(0.34, 0.09, 0.07), hard(0x6B4423));
       brow.position.set(side * (L ? L.eye[0] : 0.4), L ? L.browY : 1.06, L ? L.eye[2] : 0.8); brow.rotation.y = side * (L ? L.eyeRotY : 0.35); brow.visible = false; head.add(brow); eye.userData.brow = brow;
-      const tearGeo = L ? new THREE.SphereGeometry(0.04, 6, 4) : S(0.07);
+      const tearGeo = glbKey ? new THREE.SphereGeometry(0.07, 6, 4) : S(0.07);
       const tear = new THREE.Mesh(tearGeo, hard(0x7EC8FF, { roughness: 0.2, transparent: true, opacity: 0.9 })); tear.scale.set(0.8, 1.3, 0.8); tear.position.set(side * (L ? 0.06 : 0.12), L ? -0.14 : -0.3, L ? 0.09 : 0.16); tear.visible = false; eye.add(tear); eye.userData.tear = tear;
       eyes.push(eye);
-      const cheekGlb = glbPart(`chick_cheek_${tag}`, { transparent: true, opacity: 0, roughness: 1 });
+      const cheekGlb = glbPart(`chick_cheek_${tag}`, { transparent: true, opacity: 0.5, roughness: 1 });
       const cheek = cheekGlb || new THREE.Mesh(S(0.2), hard(P.cheek, { transparent: true, opacity: 0.5, roughness: 1 }));
       if (!cheekGlb) cheek.scale.set(1, 0.7, 0.3);
-      else cheek.visible = false;
       cheek.position.set(side * (L ? L.eye[0] + 0.04 : 0.62), L ? L.eye[1] - 0.12 : 0.42, L ? L.eye[2] - 0.05 : 0.72); head.add(cheek); eye.userData.cheek = cheek;
     }
     // 부리 (위/아래 — GLB 부리는 +Z가 정면이라 기본 회전각이 0이다)

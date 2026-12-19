@@ -5,3 +5,5 @@ dist/
 assets-src/
 build/frames/
 /web/
+__pycache__/
+*.pyc

@@ -103,10 +103,10 @@
   }
 
   const BIRD_COLORS = {
-    chick: { body: '#EBC248', belly: '#FAE596', comb: 0, wattle: 0, tail: null, ruff: null, r: 0.62 },
-    young: { body: '#D7B47C', belly: '#F2E2C2', comb: 0.55, wattle: 0.35, tail: '#A67F4E', ruff: null, r: 0.80 },
-    hen: { body: '#B87642', belly: '#E4C396', comb: 0.95, wattle: 0.85, tail: '#7F4C28', ruff: null, r: 0.98 },
-    rooster: { body: '#A64E26', belly: '#2D3C36', comb: 1.45, wattle: 1.25, tail: '#1B3A30', ruff: '#DF9634', r: 1.10 },
+    chick: { body: '#FFE352', belly: '#FFF5C4', comb: 0, wattle: 0, tail: null, ruff: null, r: 0.62 },
+    young: { body: '#FFE9A8', belly: '#FFF7DE', comb: 0.6, wattle: 0, tail: '#FFE9A8', ruff: null, r: 0.80 },
+    hen: { body: '#FDF6EC', belly: '#FFFFFF', comb: 1.0, wattle: 1.0, tail: '#FDF6EC', ruff: null, r: 0.98 },
+    rooster: { body: '#FBF3E4', belly: '#F7DFA8', comb: 1.5, wattle: 1.3, tail: '#2F6B4F', ruff: '#F3D48E', r: 1.10 },
   };
 
   function drawEgg2D(ctx, sx, sy, u) {

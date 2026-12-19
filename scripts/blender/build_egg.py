@@ -15,8 +15,8 @@ from mathutils import Vector
 OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "renderer", "models"))
 OUT_PATH = os.path.join(OUT_DIR, "egg.glb")
 
-CREAM = (0.955, 0.892, 0.805, 1.0)     # Natural warm farm egg
-APRICOT = (0.80, 0.61, 0.44, 1.0)      # Natural light-brown speckles
+CREAM = (1.0, 0.9647, 0.9020, 1.0)     # #FFF6E6
+APRICOT = (0.9569, 0.7176, 0.5608, 1.0)  # #F4B78F
 CRACK_DARK = (0.5412, 0.4157, 0.2902, 1.0)  # #8A6A4A
 PIP_DARK = (0.1647, 0.1020, 0.0627, 1.0)    # #2A1A10
 BEAK_ORANGE = (1.0, 0.5804, 0.2196, 1.0)    # #FF9438
@@ -90,7 +90,7 @@ def set_smooth(obj):
 
 def egg_point(theta, phi, zig_amp=0.0, zig_idx=0):
     # Ovoid taper: slightly narrower at top (theta < pi/2), rounder at bottom
-    taper = 1.0 - 0.19 * math.cos(theta)
+    taper = 1.0 - 0.14 * math.cos(theta)
     th = theta + (zig_amp if (zig_idx % 2 == 0) else -zig_amp)
     r = R * math.sin(th) * taper
     ty = R * math.cos(th) * Y_SCALE
