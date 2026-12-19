@@ -179,6 +179,7 @@ self.addEventListener('fetch', (e) => {
 html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8').replace('</body>', '<script src="sw-reg.js"></script>\n</body>');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
+fs.writeFileSync(path.join(OUT, 'CNAME'), 'teacherpet.kangt.kr\n');
 
 const total = files.reduce((a, f) => a + fs.statSync(path.join(OUT, f.slice(2))).size, 0);
 console.log(`web/ 빌드 완료 — 파일 ${files.length}개, ${(total / 1024 / 1024).toFixed(2)} MB`);
