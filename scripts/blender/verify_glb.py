@@ -58,7 +58,20 @@ BUDGETS = {
         "required_nodes": COMMON_BIRD_NODES + ["chick_comb", "chick_wattle", "chick_tail", "chick_ruff"],
         "require_vcol_on": ["chick_body", "chick_tail"],
     },
+    "pig.glb": {
+        "max_tris": 1400,
+        "max_kb": 150.0,
+        "max_images": 0,
+        "required_nodes": [
+            "pig_torso", "pig_skull", "pig_snout", "pig_ear_L", "pig_ear_R",
+            "pig_leg_FL", "pig_leg_FR", "pig_leg_BL", "pig_leg_BR",
+            "pig_tail", "pig_eye_L", "pig_eye_R", "pig_cheek_L", "pig_cheek_R",
+        ],
+        "require_vcol_on": ["pig_torso", "pig_snout", "pig_leg_FL"],
+    },
 }
+
+
 
 CHAR_CAP_TRIS = 3000
 

@@ -1056,11 +1056,16 @@
       for (const [id, b] of world.birds) {
         birds.push({ id, stage: b.stage, source: (b.model && b.model.source) || 'procedural' });
       }
+      const pigs = [];
+      for (const [id, p] of world.pigs) {
+        pigs.push({ id, stage: p.stage, source: (p.model && p.model.source) || 'procedural' });
+      }
       let lights = 0;
       scene.traverse((o) => { if (o.isLight) lights++; });
       return {
         models: global.TP_MODELS ? global.TP_MODELS.status() : { ready: false, loaded: [], failed: [] },
         birds,
+        pigs,
         render: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
         mode: renderMode,
         lowPower,
@@ -1075,6 +1080,11 @@
           if (!b.model || b.model.source === 'glb') continue;
           const wantsGlb = (b.stage === 'egg' && M.has('egg')) || (STAGE_PRESET[b.stage] && STAGE_PRESET[b.stage].glbKey && M.has(STAGE_PRESET[b.stage].glbKey));
           if (wantsGlb) setStage(b, b.stage);
+        }
+        if (M.has('pig')) {
+          for (const p of world.pigs.values()) {
+            if (!p.model || p.model.source !== 'glb') setPigStage(p, p.stage);
+          }
         }
       });
     }

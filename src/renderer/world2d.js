@@ -203,16 +203,40 @@
   }
 
   function drawPig2D(ctx, p, sx, sy, u) {
-    const k = p.stage === 'sow' ? 1.0 : p.stage === 'grower' ? 0.72 : 0.45;
+    const k = p.stage === 'sow' ? 1.0 : p.stage === 'grower' ? 0.68 : 0.42;
+    const headK = p.stage === 'piglet' ? 1.22 : p.stage === 'grower' ? 1.1 : 1.0;
     const s = u * k;
-    drawBlob(ctx, sx, sy, s * 1.35, s * 0.42);
+    drawBlob(ctx, sx, sy, s * 1.38, s * 0.44);
+    // 꼬불 꼬리
+    ctx.strokeStyle = '#F6BFB8'; ctx.lineWidth = Math.max(2, s * 0.09);
+    ctx.beginPath(); ctx.arc(sx - s * 1.34, sy - s * 1.12, s * 0.16, 0, Math.PI * 1.5); ctx.stroke();
+    // 다리 + 발굽
+    for (const lx of [-0.62, 0.58]) {
+      ctx.fillStyle = '#F6BFB8'; ctx.fillRect(sx + s * lx - s * 0.16, sy - s * 0.62, s * 0.32, s * 0.50);
+      ctx.fillStyle = '#5A3A30'; ctx.fillRect(sx + s * lx - s * 0.17, sy - s * 0.14, s * 0.34, s * 0.14);
+    }
+    // 몸통 + 연분홍 배
     ctx.fillStyle = '#F6BFB8';
-    ctx.beginPath(); ctx.ellipse(sx, sy - s * 0.9, s * 1.25, s * 0.78, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(sx + s * 0.95, sy - s * 1.08, s * 0.52, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy - s * 1.02, s * 1.34, s * 0.80, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FBD9D3';
+    ctx.beginPath(); ctx.ellipse(sx, sy - s * 0.78, s * 0.92, s * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+    // 머리 + 접힌 귀
+    const hx = sx + s * 1.02, hy = sy - s * 1.24, hr = s * 0.54 * headK;
+    ctx.fillStyle = '#F6BFB8';
+    ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx - hr * 0.45, hy - hr * 0.55); ctx.lineTo(hx - hr * 0.15, hy - hr * 1.18); ctx.lineTo(hx + hr * 0.25, hy - hr * 0.65); ctx.closePath(); ctx.fill();
+    // 코 + 콧구멍
     ctx.fillStyle = '#F19C98';
-    ctx.beginPath(); ctx.ellipse(sx + s * 1.38, sy - s * 0.98, s * 0.22, s * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx + hr * 0.82, hy + hr * 0.14, hr * 0.36, hr * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7A3E3A';
+    ctx.beginPath(); ctx.arc(hx + hr * 0.74, hy + hr * 0.14, hr * 0.08, 0, Math.PI * 2); ctx.arc(hx + hr * 0.92, hy + hr * 0.14, hr * 0.08, 0, Math.PI * 2); ctx.fill();
+    // 눈 + 하이라이트 + 볼터치
     ctx.fillStyle = '#1E1410';
-    ctx.beginPath(); ctx.arc(sx + s * 1.08, sy - s * 1.18, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx + hr * 0.32, hy - hr * 0.18, hr * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(hx + hr * 0.36, hy - hr * 0.22, hr * 0.05, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(245, 143, 160, 0.7)';
+    ctx.beginPath(); ctx.ellipse(hx + hr * 0.12, hy + hr * 0.18, hr * 0.16, hr * 0.10, 0, 0, Math.PI * 2); ctx.fill();
   }
 
   function createOverlay(world, container) {

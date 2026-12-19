@@ -8,6 +8,7 @@ import build_chick
 import build_young
 import build_hen
 import build_rooster
+import build_pig
 import verify_glb
 
 
@@ -17,6 +18,7 @@ def main():
     build_young.main()
     build_hen.main()
     build_rooster.main()
+    build_pig.main()
     verify_glb.main()
 
 
