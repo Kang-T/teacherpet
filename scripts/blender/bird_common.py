@@ -30,10 +30,10 @@ CHEEK_PINK = (1.0, 0.60, 0.67, 1.0)
 COMB_RED = (0.90, 0.22, 0.24, 1.0)
 COMB_SHADE = (0.72, 0.14, 0.18, 1.0)
 ROOSTER_TEALS = [
-    (0.11, 0.30, 0.27, 1.0),
+    (0.16, 0.46, 0.38, 1.0),
     (0.15, 0.40, 0.33, 1.0),
     (0.20, 0.49, 0.39, 1.0),
-    (0.12, 0.28, 0.32, 1.0),
+    (0.18, 0.42, 0.48, 1.0),
     (0.22, 0.51, 0.40, 1.0),
     (0.14, 0.36, 0.30, 1.0),
     (0.10, 0.26, 0.24, 1.0),
@@ -418,10 +418,10 @@ def build_tail(tail_scale, body_rgba, is_rooster):
         )
         def curve_feather(x, y, z, _th, _ph, _r=is_rooster):
             if _r:
-                t = max(0.0, (y + 0.35) / 0.7)
-                return (x * (1.0 - t * 0.35), y, z - 0.30 * t * t)
+                t = max(0.0, (y + 0.38) / 0.76)
+                return (x * (1.0 - t * 0.28), y + 0.14 * math.sin(t * math.pi), z - 0.42 * t * t)
             return (x, y, z)
-        add_ellipsoid_to_bm(bm, 7, 5, 0.088 if is_rooster else 0.095, 0.35 * scale_h, 0.16, m, curve_feather)
+        add_ellipsoid_to_bm(bm, 8, 6, 0.115 if is_rooster else 0.10, 0.40 * scale_h, 0.20 if is_rooster else 0.16, m, curve_feather)
         _paint_new_faces(bm, st, fcol)
     mat = make_vcol_material("chick_tail_mat", roughness=0.52 if is_rooster else 0.86)
     _link_layered("chick_tail", bm, st, mat, True)

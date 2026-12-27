@@ -347,22 +347,22 @@ def build_pigsty():
     def straw_bump(x, y, z, th, ph):
         w = 0.055 * math.sin(ph * 11.0) * math.sin(th) + 0.025 * math.cos(x * 5.5 + z * 6.0)
         return (x, max(0.01, y + w), z)
-    add_ellip(bm_st, 10, 4, (2.08, 0.22, 1.14), m_tr(sx0, 0.13, sz0 + 0.22), straw_c, fcst, straw_bump)
+    add_ellip(bm_st, 12, 4, (2.58, 0.33, 1.42), m_tr(sx0, 0.16, sz0 + 0.24), straw_a, fcst, straw_bump)
     # Outer radiating straw halo fanning past rim
     for i in range(26):
         a = i / 26.0 * math.tau + (i % 2) * 0.08
-        tx = sx0 + math.cos(a) * 1.98
-        tz = sz0 + 0.22 + math.sin(a) * 1.08
-        ty = 0.14 + (i % 3) * 0.045
+        tx = sx0 + math.cos(a) * 2.38
+        tz = sz0 + 0.24 + math.sin(a) * 1.28
+        ty = 0.20 + (i % 3) * 0.055
         ln = 0.68 + (i % 3) * 0.16
         col = straw_b if i % 3 == 0 else (straw_a if i % 3 == 1 else straw_c)
-        add_box(bm_st, ln, 0.048, 0.095, m_tr(tx, ty, tz, rx=0.12 * math.sin(i * 1.7), ry=-a + (i % 3 - 1) * 0.26, rz=-0.16 - (i % 2) * 0.08), col, fcst)
+        add_box(bm_st, ln, 0.068, 0.115, m_tr(tx, ty, tz, rx=0.12 * math.sin(i * 1.7), ry=-a + (i % 3 - 1) * 0.26, rz=-0.16 - (i % 2) * 0.08), col, fcst)
     # Inner criss-crossed golden tufts covering the entire bed surface
     for i in range(22):
         a = i * 2.39996  # golden angle scatter
-        rad = math.sqrt((i + 0.5) / 22.0) * 1.68
+        rad = math.sqrt((i + 0.5) / 22.0) * 2.15
         tx = sx0 + math.cos(a) * rad * 1.05
-        tz = sz0 + 0.22 + math.sin(a) * rad * 0.58
+        tz = sz0 + 0.24 + math.sin(a) * rad * 0.62
         ty = 0.21 + (1.0 - min(1.0, rad / 1.8)) * 0.10
         ln = 0.60 + (i % 3) * 0.14
         col = straw_b if i % 2 == 0 else straw_a
@@ -378,17 +378,25 @@ def build_pigsty():
         (fx1, fz0), (fx1, -1.6), (fx1, 0.3), (fx1, fz1),
     ]
     for px, pz in posts:
-        add_cyl(bm_f, (px, 0, pz), (px, 1.18, pz), 0.135, 0.125, 8, timber_d, fcf)
-        add_ellip(bm_f, 7, 4, (0.14, 0.08, 0.14), m_tr(px, 1.18, pz), timber, fcf)
+        add_cyl(bm_f, (px, 0, pz), (px, 1.22, pz), 0.165, 0.150, 8, timber_d, fcf)
+        add_ellip(bm_f, 7, 4, (0.165, 0.09, 0.165), m_tr(px, 1.22, pz), timber, fcf)
         for ry in (0.42, 0.86):
-            add_torus(bm_f, 0.14, 0.032, 6, 4, m_tr(px, ry, pz), rope, fcf)
+            add_torus(bm_f, 0.195, 0.062, 6, 4, m_tr(px, ry, pz), rope, fcf)
     for ry in (0.42, 0.86):
-        add_cyl(bm_f, (fx0, ry, fz0), (fx1, ry, fz0), 0.08, 0.08, 7, timber, fcf)
-        add_cyl(bm_f, (fx0, ry, fz0), (fx0, ry, fz1), 0.08, 0.08, 7, timber, fcf)
-        add_cyl(bm_f, (fx1, ry, fz0), (fx1, ry, fz1), 0.08, 0.08, 7, timber, fcf)
-    # Corner wooden toilet sign
-    add_cyl(bm_f, (fx1 + 0.52, 0, -0.55), (fx1 + 0.52, 1.05, -0.55), 0.055, 0.05, 6, timber_d, fcf)
-    add_box(bm_f, 0.72, 0.44, 0.08, m_tr(fx1 + 0.52, 0.92, -0.55, ry=-0.22), sign_bg, fcf, bevel=0.015)
+        add_cyl(bm_f, (fx0, ry, fz0), (fx1, ry, fz0), 0.122, 0.122, 7, timber, fcf)
+        add_cyl(bm_f, (fx0, ry, fz0), (fx0, ry, fz1), 0.122, 0.122, 7, timber, fcf)
+        add_cyl(bm_f, (fx1, ry, fz0), (fx1, ry, fz1), 0.122, 0.122, 7, timber, fcf)
+    # Corner wooden toilet sign (framed plaque + cute brown emblem dots so it reads clearly)
+    sx_p, sz_p = fx1 + 0.58, -0.42
+    add_cyl(bm_f, (sx_p, 0, sz_p), (sx_p, 1.32, sz_p), 0.075, 0.068, 6, timber_d, fcf)
+    add_box(bm_f, 1.30, 0.82, 0.11, m_tr(sx_p, 1.18, sz_p, ry=-0.20), timber_d, fcf)
+    add_box(bm_f, 1.12, 0.64, 0.115, m_tr(sx_p, 1.18, sz_p + 0.012, ry=-0.20), sign_bg, fcf)
+    # Bold high-contrast cute toilet emblem (tiered swirl icon left + bold dash lines right)
+    em_col = rgb(0x4E2E18)
+    for ex, ey, rx_e, ry_e in [(-0.24, 1.04, 0.19, 0.10), (-0.24, 1.16, 0.14, 0.09), (-0.24, 1.27, 0.085, 0.075)]:
+        add_ellip(bm_f, 6, 3, (rx_e, ry_e, 0.05), m_tr(sx_p + ex * 0.98, ey, sz_p + 0.078 - ex * 0.20, ry=-0.20), em_col, fcf)
+    for ey in (1.26, 1.12):
+        add_box(bm_f, 0.34, 0.085, 0.05, m_tr(sx_p + 0.22 * 0.98, ey, sz_p + 0.078 - 0.22 * 0.20, ry=-0.20), em_col, fcf)
 
     finalize_mesh("pigsty_fence", bm_f, fcf, wood_mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.35 - y) * 1.1), uv_scale=0.42)
     export_glb("pigsty.glb")
@@ -426,44 +434,54 @@ def build_garden():
     # 4 corner posts + iron caps
     for cx in (-BW / 2, BW / 2):
         for cz in (-BD / 2, BD / 2):
-            add_box(bm, 0.32, BH + 0.14, 0.32, m_tr(cx, (BH + 0.14) / 2, cz), timber_d, fc, bevel=0.03)
-            add_box(bm, 0.35, 0.08, 0.35, m_tr(cx, BH + 0.14, cz), iron, fc, bevel=0.01)
+            add_box(bm, 0.32, BH + 0.14, 0.32, m_tr(cx, (BH + 0.14) / 2, cz), timber_d, fc)
+            add_box(bm, 0.35, 0.08, 0.35, m_tr(cx, BH + 0.14, cz), iron, fc)
     # Soil base + 3 plump furrowed soil ridges
     add_box(bm, BW - 0.18, 0.50, BD - 0.18, m_tr(0, 0.27, 0), soil_d, fc)
     for rz in (-0.98, 0.0, 0.98):
         add_ellip(bm, 12, 5, (BW * 0.44, 0.16, 0.44), m_tr(0, 0.52, rz), soil, fc)
 
-    # Slatted wooden compost bin (left side) with propped-open hinged lid & rich dark compost heap!
-    cx0, cz0 = -3.65, -0.55
+    # Slatted wooden compost bin angled 16 deg (3/4 view so lid thickness & side slats read clearly!)
+    cm = m_tr(-3.75, 0.0, -0.52, ry=0.28)
     for i in range(4):
         py = 0.15 + i * 0.26
-        add_box(bm, 1.38, 0.22, 1.38, m_tr(cx0, py, cz0), timber if i % 2 == 0 else timber_d, fc)
-    add_box(bm, 1.24, 0.96, 1.24, m_tr(cx0, 0.50, cz0), soil_d, fc)
-    add_ellip(bm, 8, 4, (0.58, 0.20, 0.58), m_tr(cx0, 0.98, cz0), soil, fc)
+        add_box(bm, 1.38, 0.22, 1.38, cm @ m_tr(0, py, 0), timber if i % 2 == 0 else timber_d, fc)
+    add_box(bm, 1.24, 0.96, 1.24, cm @ m_tr(0, 0.50, 0), soil_d, fc)
+    add_ellip(bm, 7, 4, (0.58, 0.20, 0.58), cm @ m_tr(0, 0.98, 0), soil, fc)
     for k in range(5):
         ak = k * 1.25
-        add_ellip(bm, 5, 3, (0.14, 0.08, 0.11), m_tr(cx0 + math.cos(ak) * 0.28, 1.12, cz0 + math.sin(ak) * 0.24), rgb(0x755233) if k % 2 == 0 else rgb(0xD8B45A), fc)
-    # Propped hinged lid
-    add_box(bm, 1.46, 0.10, 1.44, m_tr(cx0, 1.38, cz0 - 0.52, rx=0.72), timber, fc, bevel=0.02)
+        add_ellip(bm, 5, 3, (0.14, 0.08, 0.11), cm @ m_tr(math.cos(ak) * 0.28, 1.12, math.sin(ak) * 0.24), rgb(0x755233) if k % 2 == 0 else rgb(0xD8B45A), fc)
+    hinge_m = cm @ m_tr(0, 1.04, -0.69)
+    for hx in (-0.42, 0.42):
+        add_box(bm, 0.12, 0.10, 0.18, hinge_m @ m_tr(hx, 0.02, 0.0), iron, fc)
+    lid_m = hinge_m @ m_tr(0, 0, 0, rx=-2.15)
+    add_box(bm, 1.46, 0.12, 1.40, lid_m @ m_tr(0, 0.06, 0.70), timber, fc)
+    add_box(bm, 1.50, 0.08, 0.13, lid_m @ m_tr(0, 0.06, 1.38), timber_d, fc)
+    for bx in (-0.54, 0.54):
+        add_box(bm, 0.13, 0.09, 1.24, lid_m @ m_tr(bx, -0.02, 0.68), timber_d, fc)
 
     # Cute wooden wheelbarrow (right side)
-    wx0, wz0 = 3.75, -0.75
-    add_box(bm, 1.25, 0.55, 0.92, m_tr(wx0, 0.62, wz0, rz=-0.10), timber, fc, bevel=0.03)
-    add_box(bm, 1.08, 0.18, 0.78, m_tr(wx0, 0.85, wz0), soil, fc)
-    add_cyl(bm, (wx0 + 0.72, 0.30, wz0 - 0.10), (wx0 + 0.72, 0.30, wz0 + 0.10), 0.30, 0.30, 10, iron, fc)
+    wx0, wz0 = 4.18, -0.72
+    add_box(bm, 1.25, 0.55, 0.92, m_tr(wx0, 0.62, wz0, rz=-0.10), timber, fc)
+    add_ellip(bm, 8, 4, (0.56, 0.26, 0.40), m_tr(wx0, 0.86, wz0, rz=-0.08), soil, fc)
+    add_ellip(bm, 5, 3, (0.14, 0.08, 0.12), m_tr(wx0 - 0.18, 1.04, wz0 + 0.08), rgb(0xD8B45A), fc)
+    add_torus(bm, 0.27, 0.065, 10, 4, m_tr(wx0 + 0.72, 0.30, wz0, rx=math.pi / 2), iron, fc)
+    add_cyl(bm, (wx0 + 0.72, 0.30, wz0 - 0.08), (wx0 + 0.72, 0.30, wz0 + 0.08), 0.17, 0.17, 8, timber, fc)
+    add_cyl(bm, (wx0 + 0.72, 0.30, wz0 - 0.11), (wx0 + 0.72, 0.30, wz0 + 0.11), 0.07, 0.07, 6, rgb(0xD8B45A), fc)
     for sz in (-0.34, 0.34):
         add_cyl(bm, (wx0 - 1.15, 0.66, wz0 + sz), (wx0 + 0.68, 0.32, wz0 + sz), 0.05, 0.05, 6, timber_d, fcf := fc)
         add_cyl(bm, (wx0 - 0.45, 0.0, wz0 + sz), (wx0 - 0.45, 0.48, wz0 + sz), 0.05, 0.05, 6, timber_d, fc)
 
     # Cute blue metal watering can (front right)
-    kx, kz = 3.35, 1.25
+    kx, kz = 3.75, 1.42
     add_cyl(bm, (kx, 0.0, kz), (kx, 0.56, kz), 0.28, 0.24, 10, metal_can, fc)
     add_cyl(bm, (kx - 0.20, 0.22, kz), (kx - 0.58, 0.52, kz), 0.055, 0.035, 6, metal_can, fc)
     add_torus(bm, 0.22, 0.035, 8, 5, m_tr(kx + 0.20, 0.36, kz, rx=math.pi / 2), metal_can, fc, math.pi * 1.15)
 
-    # Natural flat stone pavers in front of bed
-    for px, pz, rx, rz in [(-1.6, 2.38, 0.42, 0.28), (-0.4, 2.52, 0.48, 0.30), (0.9, 2.36, 0.40, 0.26), (2.1, 2.50, 0.44, 0.28)]:
-        add_ellip(bm, 8, 4, (rx, 0.07, rz), m_tr(px, 0.04, pz, ry=px * 0.2), stone, fc)
+    # Organic curved path stepping stones leading from garden bed (varied sizes & warm tones)
+    stone_warm = rgb(0xC6B89E)
+    for idx_s, (px, pz, rx, rz, ry_s) in enumerate([(-0.48, 2.42, 0.46, 0.32, 0.24), (0.48, 2.98, 0.50, 0.34, -0.32), (-0.18, 3.62, 0.42, 0.29, 0.18)]):
+        add_ellip(bm, 8, 4, (rx, 0.11, rz), m_tr(px, 0.045, pz, ry=ry_s), stone_warm if idx_s % 2 == 0 else stone, fc)
 
     finalize_mesh("garden_bed", bm, fc, mat, smooth=False, ao_fn=lambda _x, y, _z: max(0.0, (0.35 - y) * 1.05), uv_scale=0.38)
 
@@ -494,25 +512,28 @@ def build_garden():
     car_hi = rgb(0xFA8422)
     bm3, fc3 = bmesh.new(), {}
     for cx in (-1.65, -0.55, 0.55, 1.65):
-        # Back row: dense layered cabbages (dark flared outer petals + bright ruffled inner head)
-        add_ellip(bm3, 7, 4, (0.29, 0.25, 0.29), m_tr(cx, 0.88, -0.98), cab_core, fc3)
+        # Back row: plump rounded storybook cabbages (broad curved outer leaves + soft round inner rosette head)
+        add_ellip(bm3, 7, 4, (0.31, 0.27, 0.31), m_tr(cx, 0.91, -0.98), cab_core, fc3)
+        for k in range(6):
+            a = k / 6.0 * math.tau + 0.15
+            add_ellip(bm3, 5, 2, (0.38, 0.26, 0.14), m_tr(cx + math.cos(a) * 0.33, 0.78, -0.98 + math.sin(a) * 0.33, ry=a + math.pi / 2, rx=0.52), cab_outer, fc3)
         for k in range(5):
-            a = k / 5.0 * math.tau
-            add_ellip(bm3, 4, 2, (0.34, 0.22, 0.10), m_tr(cx + math.cos(a) * 0.30, 0.74, -0.98 + math.sin(a) * 0.30, ry=a + math.pi / 2, rx=0.62), cab_outer, fc3)
-            a2 = a + 0.62
-            add_ellip(bm3, 4, 2, (0.26, 0.21, 0.095), m_tr(cx + math.cos(a2) * 0.21, 0.87, -0.98 + math.sin(a2) * 0.21, ry=a2 + math.pi / 2, rx=0.38), cab_mid, fc3)
+            a2 = k / 5.0 * math.tau + 0.52
+            add_ellip(bm3, 5, 2, (0.29, 0.22, 0.12), m_tr(cx + math.cos(a2) * 0.22, 0.89, -0.98 + math.sin(a2) * 0.22, ry=a2 + math.pi / 2, rx=0.34), cab_mid, fc3)
         # Middle row: low wide-flaring curly salad lettuces (distinct wide open silhouette!)
         add_ellip(bm3, 6, 3, (0.19, 0.14, 0.19), m_tr(cx, 0.74, 0.0), let_hi, fc3)
         for k in range(6):
             a = k / 6.0 * math.tau + 0.20
-            add_ellip(bm3, 4, 2, (0.31, 0.09, 0.16), m_tr(cx + math.cos(a) * 0.28, 0.72, 0.0 + math.sin(a) * 0.28, ry=a, rz=-0.38), let_hi if k % 2 == 0 else let_lo, fc3)
-        # Front row: plump bright-orange carrots w/ 5 slender outward-fanned fern fronds!
-        add_cyl(bm3, (cx, 0.54, 0.98), (cx, 0.88, 0.98), 0.17, 0.25, 7, car_hi, fc3)
-        add_ellip(bm3, 6, 2, (0.25, 0.11, 0.25), m_tr(cx, 0.88, 0.98), car_hi, fc3)
-        for k in range(5):
-            a = k / 5.0 * math.tau
-            tilt = 0.58 if k % 2 == 0 else 0.34
-            add_ellip(bm3, 4, 2, (0.068, 0.31, 0.042), m_tr(cx + math.cos(a) * 0.12, 1.15, 0.98 + math.sin(a) * 0.12, rx=math.sin(a) * tilt, rz=-math.cos(a) * tilt), cab_mid if k % 2 == 0 else let_hi, fc3)
+            add_ellip(bm3, 4, 2, (0.36, 0.11, 0.19), m_tr(cx + math.cos(a) * 0.30, 0.73, 0.0 + math.sin(a) * 0.30, ry=a, rz=-0.35), let_hi if k % 2 == 0 else let_lo, fc3)
+        # Front row: carrots planted naturally in dark soil + 8 slender outward-arched feathery fern stems!
+        add_ellip(bm3, 7, 3, (0.23, 0.13, 0.23), m_tr(cx, 0.66, 0.98), car_hi, fc3)
+        for k in range(8):
+            a = k / 8.0 * math.tau + 0.18
+            outer = (k % 2 == 0)
+            tilt = 0.72 if outer else 0.36
+            rad = 0.15 if outer else 0.08
+            h_y = 0.94 if outer else 1.00
+            add_ellip(bm3, 4, 2, (0.048, 0.34 if outer else 0.28, 0.032), m_tr(cx + math.cos(a) * rad, h_y, 0.98 + math.sin(a) * rad, rx=math.sin(a) * tilt, rz=-math.cos(a) * tilt), cab_mid if outer else let_hi, fc3)
     finalize_mesh("garden_ripe", bm3, fc3, mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.76 - y) * 0.55), uv_scale=0.8)
 
     export_glb("garden.glb")
@@ -544,14 +565,17 @@ def build_props():
     stone_a = rgb(0x9E8D7B)
     stone_b = rgb(0x7B644D)
 
-    # 1. Lush woven straw nest
+    # 1. Lush woven multi-layer golden straw nest
     bm, fc = bmesh.new(), {}
-    add_torus(bm, 0.72, 0.25, 16, 8, m_tr(0, 0.25, 0), straw_a, fc)
-    add_cyl(bm, (0, 0.0, 0), (0, 0.22, 0), 0.56, 0.72, 14, straw_b, fc)
-    for i in range(12):
-        a = i / 12.0 * math.tau
-        add_box(bm, 0.44, 0.045, 0.075, m_tr(math.cos(a) * 0.80, 0.29, math.sin(a) * 0.80, ry=a + 0.5, rz=0.14), straw_h if i % 2 == 0 else straw_a, fc)
-    finalize_mesh("prop_nest", bm, fc, mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.20 - y) * 1.4))
+    add_torus(bm, 0.74, 0.26, 14, 7, m_tr(0, 0.26, 0), straw_a, fc)
+    add_cyl(bm, (0, 0.0, 0), (0, 0.18, 0), 0.56, 0.70, 12, straw_b, fc)
+    for i in range(18):
+        a = i / 18.0 * math.tau + (i % 2) * 0.14
+        rad = 0.72 + (i % 3) * 0.08
+        ty = 0.22 + (i % 3) * 0.09
+        col = straw_h if i % 3 == 0 else (straw_a if i % 3 == 1 else straw_b)
+        add_box(bm, 0.48, 0.042, 0.070, m_tr(math.cos(a) * rad, ty, math.sin(a) * rad, rx=0.14 * math.sin(i), ry=-a + 0.72, rz=0.22 - (i % 2) * 0.12), col, fc)
+    finalize_mesh("prop_nest", bm, fc, mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.24 - y) * 1.45))
 
     # 2. Ribbed wicker egg basket with braided handle
     bm, fc = bmesh.new(), {}
@@ -610,9 +634,15 @@ def build_props():
     for cx in (-2.15, 2.15):
         for cz in (-1.25, 1.25):
             add_box(bm, 0.34, 0.34, 0.34, m_tr(cx, 0.17, cz), wood_d, fc, bevel=0.04)
+    sand_h = rgb(0xF6E8C4)
+    sand_m = rgb(0xDFC48E)
     add_box(bm, 4.1, 0.20, 2.3, m_tr(0, 0.10, 0), sand, fc)
-    for sx, sz in [(-1.0, -0.35), (0.2, 0.30), (1.1, -0.25)]:
-        add_ellip(bm, 8, 4, (0.68, 0.065, 0.42), m_tr(sx, 0.21, sz, ry=sx * 0.3), sand_d, fc)
+    for sx, sz, rx_s, rz_s, ry_h, c_s in [
+        (-1.22, -0.32, 0.84, 0.54, 0.15, sand_h), (0.08, 0.26, 0.92, 0.56, 0.14, sand_m),
+        (1.18, -0.20, 0.80, 0.50, 0.15, sand_h), (-0.48, -0.46, 0.58, 0.38, 0.13, sand_d),
+        (0.88, 0.48, 0.62, 0.38, 0.12, sand_d), (-1.45, 0.58, 0.26, 0.20, 0.12, stone_a), (1.52, -0.66, 0.24, 0.18, 0.11, stone_b),
+    ]:
+        add_ellip(bm, 7, 3, (rx_s, ry_h, rz_s), m_tr(sx, 0.18, sz, ry=sx * 0.35), c_s, fc)
     finalize_mesh("prop_dustpit", bm, fc, mat, smooth=False, ao_fn=lambda _x, y, _z: max(0.0, (0.18 - y) * 1.1))
 
     # 8. Cozy blue enamel worm bucket
@@ -622,22 +652,26 @@ def build_props():
     add_box(bm, 0.46, 0.26, 0.05, m_tr(0, 0.36, 0.54), label_c, fc, bevel=0.01)
     finalize_mesh("prop_wormbucket", bm, fc, mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.25 - y) * 0.85))
 
-    # 9. Hollowed-out thick timber log pig trough (W=2.4, D=0.9 EXACT footprint)
+    # 9. Hollowed-out thick timber plank pig trough (W=2.4, D=0.9 EXACT footprint, visible feed cavity!)
     bm, fc = bmesh.new(), {}
-    add_box(bm, 2.40, 0.48, 0.90, m_tr(0, 0.36, 0), wood, fc, bevel=0.06)
-    for sx in (-1.18, 1.18):
-        add_box(bm, 0.18, 0.62, 0.94, m_tr(sx, 0.42, 0), wood_d, fc, bevel=0.04)
-    for sx in (-0.88, 0.88):
-        add_box(bm, 0.22, 0.24, 0.82, m_tr(sx, 0.12, 0), wood_d, fc, bevel=0.03)
+    add_box(bm, 2.24, 0.12, 0.72, m_tr(0, 0.28, 0), wood_d, fc)  # bottom plank
+    add_box(bm, 2.28, 0.38, 0.13, m_tr(0, 0.46, 0.39, rx=0.14), wood, fc, bevel=0.025)   # front sloped wall
+    add_box(bm, 2.28, 0.38, 0.13, m_tr(0, 0.46, -0.39, rx=-0.14), wood, fc, bevel=0.025) # back sloped wall
+    for sx in (-1.16, 1.16):
+        add_box(bm, 0.16, 0.50, 0.96, m_tr(sx, 0.45, 0), wood_d, fc, bevel=0.03)
+    for sx in (-0.84, 0.84):
+        add_box(bm, 0.20, 0.28, 0.82, m_tr(sx, 0.14, 0), wood_d, fc, bevel=0.03)
     finalize_mesh("prop_trough", bm, fc, mat, smooth=False, ao_fn=lambda _x, y, _z: max(0.0, (0.30 - y) * 1.1))
 
-    # 10. Organic rounded-stone muddy wallow rim
+    # 10. Organic varied river-stone muddy wallow rim
     bm, fc = bmesh.new(), {}
-    for i in range(14):
-        a = i / 14.0 * math.tau
-        rad = 2.25 + (0.14 if i % 2 == 0 else -0.06)
-        r0 = 0.28 + (i % 3) * 0.06
-        add_ellip(bm, 7, 5, (r0 * 1.25, r0 * 0.52, r0), m_tr(math.cos(a) * rad, 0.07, math.sin(a) * rad * 0.72, ry=a), stone_a if i % 2 == 0 else stone_b, fc)
+    stone_c = rgb(0x887E72)
+    for i in range(13):
+        a = i / 13.0 * math.tau + 0.18 * math.sin(i * 2.1)
+        rad = 2.22 + 0.18 * math.sin(i * 1.7)
+        r0 = 0.24 + (i % 3) * 0.085
+        col = stone_a if i % 3 == 0 else (stone_b if i % 3 == 1 else stone_c)
+        add_ellip(bm, 7, 5, (r0 * (1.2 + 0.2 * (i % 2)), r0 * 0.48, r0 * 0.92), m_tr(math.cos(a) * rad, 0.065, math.sin(a) * rad * 0.72, ry=a + i * 0.5), col, fc)
     finalize_mesh("prop_wallow_rim", bm, fc, mat, smooth=True, ao_fn=lambda _x, y, _z: max(0.0, (0.10 - y) * 1.4))
 
     export_glb("props_diorama.glb")

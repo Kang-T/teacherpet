@@ -12,7 +12,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const OUT = '#2B1B0E', FILL = '#FFF3D6', LINE = '#B08A5A';
-const cap = (x, y, w, h, t = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" ${t}/>`;
+const cap = (...a) => { const [x, y, w, h, t = ''] = a; return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" ${t}/>`; };
 // thumbs: [x1,y1,x2,y2] — 손바닥 안쪽(x1,y1)에서 손끝(x2,y2)까지. 둥근 선으로 그려 손바닥에 붙인다.
 const shape = (parts, extra = '', thumbs = []) => {
   const tl = (w, c) => thumbs.map(([a, b, x, y]) => `<line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`).join('');

@@ -120,10 +120,10 @@
     for (let i = 0; i < n; i++) {
       const c = document.createElement('div');
       c.className = 'cloud';
-      const w = (64 + Math.random() * 78) * (heavy ? 1.35 : 1);
+      const w = (48 + Math.random() * 46) * (heavy ? 1.2 : 1);
       // 맨 위 띠 안에만. 더 내려오면 마당 위에 안개처럼 깔려 보인다.
-      const top = (0.5 + Math.random() * 9).toFixed(1);
-      c.style.cssText = `width:${w.toFixed(0)}px;height:${(w * 0.4).toFixed(0)}px;left:${(Math.random() * 116 - 8).toFixed(1)}%;top:${top}%;opacity:${((heavy ? 0.6 : 0.42) + Math.random() * 0.26).toFixed(2)}`;
+      const top = (0.2 + Math.random() * 2.2).toFixed(1);
+      c.style.cssText = `width:${w.toFixed(0)}px;height:${(w * 0.4).toFixed(0)}px;left:${(Math.random() * 116 - 8).toFixed(1)}%;top:${top}%;opacity:${((heavy ? 0.34 : 0.24) + Math.random() * 0.14).toFixed(2)}`;
       // 덩어리 대여섯 개를 겹쳐야 구름처럼 보인다
       const lumps = 4 + Math.floor(Math.random() * 3);
       for (let k = 0; k < lumps; k++) {

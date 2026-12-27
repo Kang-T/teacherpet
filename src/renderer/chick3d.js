@@ -167,6 +167,46 @@
     group.scale.setScalar(P.scale);
 
     // ---- 애니메이션 상태 ----
+    // 저사양 드로우콜 절감: GLB 모델에서 고정된 정적 파츠를 단일 메시로 병합 (버텍스 컬러·재질 틴트 유지)
+    if (glbKey && window.TP_BATCH && window.TP_BATCH.mergeGlbParts) {
+      const mParts = (arr, opts) => window.TP_BATCH.mergeGlbParts(THREE, arr, opts);
+      const bodyKids = bodyPivot.children.filter((c) => c.isMesh && (c === body || c.name === 'chick_ruff' || (P.tail <= 1 && c.name === 'chick_tail')));
+      if (bodyKids.length > 1) {
+        const mb = mParts(bodyKids);
+        if (mb) { registerDull(mb.material); bodyPivot.add(mb); }
+      }
+      const eyeBalls = [];
+      for (const eg of eyes) {
+        const eb = eg.children.find((c) => c.isMesh && c.name && c.name.startsWith('chick_eye_'));
+        if (!eb) continue;
+        eg.updateMatrix(); eb.updateMatrix();
+        const tmp = eb.clone(); tmp.geometry = eb.geometry.clone();
+        tmp.matrix.copy(eg.matrix).multiply(eb.matrix); tmp.matrixAutoUpdate = false;
+        tmp.position.setFromMatrixPosition(tmp.matrix); tmp.quaternion.setFromRotationMatrix(tmp.matrix); tmp.scale.setFromMatrixScale(tmp.matrix);
+        tmp.updateMatrix(); eyeBalls.push({ orig: eb, tmp });
+      }
+      if (eyeBalls.length === 2) {
+        const me = mParts(eyeBalls.map((x) => x.tmp), { roughness: 0.12 });
+        const dropEye = (x) => { if (x.orig.parent) x.orig.parent.remove(x.orig); x.orig.geometry.dispose(); x.orig.material.dispose(); };
+        if (me) { eyeBalls.forEach(dropEye); head.add(me); }
+      }
+      const skullMesh = head.children.find((c) => c.isMesh && c.name === 'chick_skull');
+      if (skullMesh && beakBot && beakBot.isMesh && beakBot.name === 'chick_beak_bot') {
+        const ms = mParts([skullMesh, beakBot]);
+        if (ms) { registerDull(ms.material); head.add(ms); }
+      }
+      const combMesh = head.children.find((c) => c.isMesh && c.name === 'chick_comb');
+      const watMesh = head.children.find((c) => c.isMesh && c.name === 'chick_wattle');
+      if (combMesh && watMesh) {
+        const mc = mParts([combMesh, watMesh]);
+        if (mc) {
+          registerComb(mc.material);
+          head.add(mc);
+          const ci = topBits.indexOf(combMesh);
+          if (ci >= 0) topBits[ci] = mc;
+        }
+      }
+    }
     const st = { t: 0, phase: 0, actT: 0, lastAnim: '', bob: 0, roll: 0, blinkAt: 2 + Math.random() * 3, blink: 0, look: new THREE.Vector3(0, 1.5, 5), lookSmooth: new THREE.Vector3(0, 1.5, 5), yaw: 0, yawTarget: 0, squash: 0, squashV: 0, beakOpen: 0 };
     const lerp = (a, b, k) => a + (b - a) * k;
     const tmp = new THREE.Vector3();
@@ -542,7 +582,7 @@
       const col = hard(spec.color, { roughness: 0.65 });
       // 틀(style)마다 모양이 정해져 있고, 색은 가게 목록에서 온다. 옛 저장의 모자(id 만 있음)도 알아본다.
       const style = spec.style || ({ ribbon: 'ribbon', flower: 'flower', party: 'cone' })[kind] || 'brim';
-      const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); hatSlot.add(m); return m; };
+      const add = (...a) => { const [geo, mat, x = 0, y = 0, z = 0] = a; const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); hatSlot.add(m); return m; };
       const Cyl = (rt, rb, h, n = 20) => new THREE.CylinderGeometry(rt, rb, h, n);
       const dome = (r) => new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2);
       if (style === 'ribbon') {

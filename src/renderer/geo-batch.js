@@ -86,5 +86,73 @@
     return root;
   }
 
-  global.TP_BATCH = { mergeColored, collapseGroup };
+
+  function mergeGlbParts(THREE, meshes, matOpts) {
+    const valid = meshes.filter((m) => m && m.isMesh && m.geometry && m.geometry.attributes.position);
+    if (valid.length === 0) return null;
+    if (valid.length === 1) return valid[0];
+    const posChunks = [];
+    const normChunks = [];
+    const colChunks = [];
+    let totalVerts = 0;
+    for (const m of valid) {
+      m.updateMatrix();
+      const src = m.geometry;
+      const g = src.index ? src.toNonIndexed() : src.clone();
+      g.applyMatrix4(m.matrix);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const pos = g.attributes.position;
+      const norm = g.attributes.normal;
+      const n = pos.count;
+      const colAttr = g.attributes.color;
+      const col = new Float32Array(n * 3);
+      if (colAttr) {
+        for (let i = 0; i < n; i++) {
+          col[i * 3] = colAttr.getX(i);
+          col[i * 3 + 1] = colAttr.getY(i);
+          col[i * 3 + 2] = colAttr.getZ(i);
+        }
+      } else {
+        const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+        const c = (mat && mat.color) ? mat.color : new THREE.Color(0xFFFFFF);
+        for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      }
+      posChunks.push(new Float32Array(pos.array));
+      normChunks.push(new Float32Array(norm.array));
+      colChunks.push(col);
+      totalVerts += n;
+      g.dispose();
+    }
+    const merged = new THREE.BufferGeometry();
+    const allPos = new Float32Array(totalVerts * 3);
+    const allNorm = new Float32Array(totalVerts * 3);
+    const allCol = new Float32Array(totalVerts * 3);
+    let offset = 0;
+    for (let i = 0; i < posChunks.length; i++) {
+      allPos.set(posChunks[i], offset);
+      allNorm.set(normChunks[i], offset);
+      allCol.set(colChunks[i], offset);
+      offset += posChunks[i].length;
+    }
+    merged.setAttribute('position', new THREE.BufferAttribute(allPos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(allNorm, 3));
+    merged.setAttribute('color', new THREE.BufferAttribute(allCol, 3));
+    const baseMat = valid[0].material;
+    const mat = baseMat && !Array.isArray(baseMat)
+      ? (() => { const cm = baseMat.clone(); cm.userData = {}; return cm; })()
+      : new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.82, metalness: 0 }, matOpts || {}));
+    mat.vertexColors = true;
+    if (matOpts) Object.assign(mat, matOpts);
+    const out = new THREE.Mesh(merged, mat);
+    out.castShadow = false;
+    out.receiveShadow = false;
+    for (const m of valid) {
+      if (m.parent) m.parent.remove(m);
+      if (m.geometry && !(m.geometry.userData && m.geometry.userData.shared)) m.geometry.dispose();
+      if (m.material && !Array.isArray(m.material) && !(m.material.userData && m.material.userData.shared)) m.material.dispose();
+    }
+    return out;
+  }
+
+  global.TP_BATCH = { mergeColored, mergeGlbParts, collapseGroup };
 })(typeof window !== 'undefined' ? window : globalThis);

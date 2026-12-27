@@ -1,4 +1,4 @@
-"""Build all 5 low-poly chicken lifecycle .glb models in one Blender run."""
+"""Build all 11 low-poly TeacherPet v2.7 .glb models (egg, birds, pigs, coop, pigsty, garden, props)."""
 import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))

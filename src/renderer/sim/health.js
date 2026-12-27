@@ -31,7 +31,8 @@
     // 아이가 무엇을 해도 병아리가 계속 추워하게 된다. 그건 벌이지 배움이 아니다.
     return BASE_ROOM_C + shift * (1 - fall * 0.85) + LAMP_MAX_C * lampPower * fall;
   }
-  function comfort(bird, caredDays, x, z, lamp, lampPower) {
+  function comfort(...a) {
+    const [bird, caredDays, x, z, lamp, lampPower] = a;
     const need = needC(bird, caredDays);
     if (need === null) return { state: 'na', need: null, actual: null, diff: 0 };
     const actual = tempAt(x, z, lamp, lampPower);

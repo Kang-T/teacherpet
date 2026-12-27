@@ -18,7 +18,6 @@
 
   // 돌본 날 — 어미가 여물을 먹은 날. [보통, 수업용 빠르게]
   const DAYS = { pregnant: [5, 2], piglet: [10, 3], grower: [20, 5] };
-  const LITTER = 4;                            // 실제 한 배 8~12마리. 느린 크롬북과 화면을 생각해 3~5마리만 보여 준다 (평균 4)
   const litterSize = () => 3 + Math.floor(Math.random() * 3);
   const NTH = ['', '첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
   const nth = (n) => (NTH[n] ? NTH[n] + ' 번째' : n + '번째');
@@ -160,7 +159,8 @@
     }
 
     // ── 행동 ──
-    function goTo(rt, x, z, arrive, goal) { rt.tx = clamp(x, world.xMin + 1.5, world.xMax - 1.5); rt.tz = clampZ(z); rt.arrive = arrive; rt.goal = goal || null; setAnim(rt, 'walk', 30); }
+    function goTo(...a) {
+      const [rt, x, z, arrive, goal] = a; rt.tx = clamp(x, world.xMin + 1.5, world.xMax - 1.5); rt.tz = clampZ(z); rt.arrive = arrive; rt.goal = goal || null; setAnim(rt, 'walk', 30); }
     function setAnim(rt, a, dur) { rt.anim = a; rt.animT = 0; rt.animDur = dur; }
     // 젖 먹는 자리 — 어미 배 쪽에 새끼마다 제 자리가 있다 (진짜 새끼 돼지도 자기 젖꼭지 자리가 정해져 있다)
     // 어미는 오른쪽 옆구리를 대고 누우므로 배는 몸의 +x 쪽을 향한다
@@ -170,8 +170,10 @@
       const h = s0.heading || 0;
       const bx = Math.cos(h), bz = -Math.sin(h);                 // 배 쪽 (몸의 +x)
       const fx = Math.sin(h), fz = Math.cos(h);                  // 머리 쪽 (몸의 +z)
-      const along = (i - (n - 1) / 2) * 0.55;                     // 몸통을 따라 나란히
-      return { x: s0.x + bx * 1.45 + fx * along, z: s0.z + bz * 1.45 + fz * along };
+      const idxOff = i - (n - 1) / 2;
+      const along = idxOff * 1.38;                                // minD(1.30)보다 넓게 — 겹침 0
+      const out = 1.98 + Math.abs(idxOff) * 0.14;                 // 어미-새끼 minD(1.89)보다 넓게 호형 배치
+      return { x: s0.x + bx * out + fx * along, z: s0.z + bz * out + fz * along };
     }
     // 여물통에서 먹는 자리 — 가까운 쪽 긴 변 앞. 여물통은 단단해서 뚫고 지나가지 않는다 (ctx.keepOut).
     // 예전에는 늘 앞쪽 자리로 가서, 뒤에 있던 돼지가 여물통을 통과해 와서 먹었다 (아이 편지, 2026-10-03).
@@ -377,6 +379,23 @@
         if (!rt.held) ctx.keepOut(rt, rt.m.model.height * 0.28);
         rt.animT += dt;
         if (rt.tx === null && rt.animT > rt.animDur) finished(rt);
+        // 개체 간 최소 분리 반경 유지 (깨어 있을 때 아기돼지가 어미 앞가슴/다리를 뚫고 들어가지 않도록!)
+        if (!rt.held && !ctx.sleeping()) {
+          const rA = d.stage === 'sow' ? 1.05 : d.stage === 'grower' ? 0.72 : 0.46;
+          for (const o of pigs) {
+            if (o === rt || o.held) continue;
+            const rB = o.d.stage === 'sow' ? 1.05 : o.d.stage === 'grower' ? 0.72 : 0.46;
+            const dx2 = rt.x - o.x, dz2 = rt.z - o.z;
+            const dist2 = Math.hypot(dx2, dz2);
+            const minD = rA + rB + 0.38;
+            if (dist2 < minD) {
+              const nx = dist2 > 0.001 ? dx2 / dist2 : 1, nz = dist2 > 0.001 ? dz2 / dist2 : 0;
+              const push = (minD - dist2) * (d.stage === 'sow' ? 0.15 : 0.52);
+              rt.x = clamp(rt.x + nx * push, world.xMin + 1.5, world.xMax - 1.5);
+              rt.z = clampZ(rt.z + nz * push);
+            }
+          }
+        }
         d.x = rt.x; d.z = rt.z;
         // 그리기
         rt.m.holder.position.set(rt.x, 0, rt.z);
@@ -387,7 +406,7 @@
         const showI = inPigZone && rt.icon && now() < rt.iconUntil;
         if (showI) { if (!rt.iconEl) { rt.iconEl = document.createElement('div'); rt.iconEl.className = 'icon'; ctx.overlay.appendChild(rt.iconEl); } rt.iconEl.textContent = rt.icon; rt.iconEl.style.left = top.x + 'px'; rt.iconEl.style.top = top.y + 'px'; rt.iconEl.style.display = ''; }
         else if (rt.iconEl) rt.iconEl.style.display = 'none';
-        if (inPigZone && (rt.anim === 'sleep' || rt.anim === 'pile') && ctx.sleeping() && !showI) showIcon(rt, '💤', 3000);
+        // 수업 중 집단 낮잠 시 쉼터 지붕 위의 단일 파스텔 Zzz만 표시 (중복 겹침 방지)
         const tag = inPigZone && ctx.hoverPig() === d.id;
         if (tag) { if (!rt.tagEl) { rt.tagEl = document.createElement('div'); rt.tagEl.className = 'tag'; ctx.overlay.appendChild(rt.tagEl); } rt.tagEl.textContent = `${d.name} · ${KO[d.stage]}${d.pregnant ? ' · 새끼 밴 어미' : ''}`; rt.tagEl.style.left = top.x + 'px'; rt.tagEl.style.top = (top.y - (showI ? 30 : 0)) + 'px'; rt.tagEl.style.display = ''; }
         else if (rt.tagEl) rt.tagEl.style.display = 'none';
@@ -428,5 +447,5 @@
     };
   }
 
-  TP.pigs = { create, DAYS, LITTER, SPOTS };
+  TP.pigs = { create, DAYS, SPOTS };
 })(typeof window !== 'undefined' ? window : module.exports);

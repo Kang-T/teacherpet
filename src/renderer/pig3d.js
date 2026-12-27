@@ -20,11 +20,11 @@
     const glbKey = (stage === 'piglet' && g.TP_MODELS && g.TP_MODELS.has('piglet')) ? 'piglet' : ((g.TP_MODELS && g.TP_MODELS.has('pig')) ? 'pig' : null);
     const useGlb = !!glbKey;
     const skinMats = [];
-    const regSkin = (m) => { if (!m.userData.base) m.userData.base = m.color.clone(); skinMats.push(m); return m; };
+    const regSkin = (m) => { if (!(m.userData.base && m.userData.base.isColor)) m.userData.base = m.color.clone(); skinMats.push(m); return m; };
     const glb = (name) => useGlb ? g.TP_MODELS.getPart(glbKey, name) : null;
     const skin = (c) => regSkin(new THREE.MeshStandardMaterial({ color: c.clone(), roughness: 0.85 }));
     const hard = (c, r = 0.5) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    const mesh = (geo, mat, x = 0, y = 0, z = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x * k, y * k, z * k); m.castShadow = true; parent.add(m); return m; };
+    const mesh = (...a) => { const [geo, mat, x = 0, y = 0, z = 0, parent = body] = a; const m = new THREE.Mesh(geo, mat); m.position.set(x * k, y * k, z * k); m.castShadow = false; parent.add(m); return m; };
     const S = (r, w = 24, h = 18) => new THREE.SphereGeometry(r * k, w, h);
 
     // 몸통 — 앞뒤로 긴 둥근 몸. 새끼는 머리가 상대적으로 크다(귀엽게)
@@ -97,6 +97,46 @@
       const sp = mesh(S(0.32, 12, 10), skin(new THREE.Color(opts.spot)), 0.45, 1.35, -0.2); sp.scale.set(0.35, 0.7, 0.8);
     }
 
+    let earGroup = null;
+    if (useGlb && ears.length === 2 && window.TP_BATCH && window.TP_BATCH.mergeGlbParts) {
+      const eMeshes = ears.map((pv) => {
+        const em = pv.children.find((c) => c.isMesh);
+        if (!em) return null;
+        pv.updateMatrix(); em.updateMatrix();
+        const t = em.clone(); t.geometry = em.geometry.clone();
+        t.matrix.copy(pv.matrix).multiply(em.matrix); t.matrixAutoUpdate = false;
+        t.position.setFromMatrixPosition(t.matrix); t.quaternion.setFromRotationMatrix(t.matrix); t.scale.setFromMatrixScale(t.matrix);
+        t.position.y -= 0.46 * headK * k; t.position.z -= 0.05 * k;
+        t.updateMatrix(); return { orig: pv, t };
+      }).filter(Boolean);
+      if (eMeshes.length === 2) {
+        const me = window.TP_BATCH.mergeGlbParts(THREE, eMeshes.map((x) => x.t), { roughness: 0.82 });
+        if (me) {
+          earGroup = new THREE.Group(); earGroup.position.set(0, 0.46 * headK * k, 0.05 * k);
+          head.add(earGroup); earGroup.add(me); regSkin(me.material);
+          for (const x of eMeshes) head.remove(x.orig);
+        }
+      }
+    }
+    let eyeGroup = null;
+    if (useGlb && eyes.length === 2 && window.TP_BATCH && window.TP_BATCH.mergeGlbParts) {
+      eyeGroup = new THREE.Group();
+      eyeGroup.position.set(0, 0.13 * headK * k, 0.5 * headK * k);
+      head.add(eyeGroup);
+      const temps = eyes.map((e) => {
+        const t = e.clone();
+        t.geometry = e.geometry.clone();
+        t.position.y = 0; t.position.z = 0; t.updateMatrix();
+        return t;
+      });
+      const me = window.TP_BATCH.mergeGlbParts(THREE, temps, { roughness: 0.22 });
+      if (me) {
+        for (const e of eyes) { if (e.parent) e.parent.remove(e); e.geometry.dispose(); e.material.dispose(); }
+        eyeGroup.add(me);
+      } else {
+        head.remove(eyeGroup); eyeGroup = null;
+      }
+    }
     const st = { t: Math.random() * 10, lie: 0, sit: 0, headPitch: 0, earFlap: 0, mud: 0, blink: 0, blinkAt: 2 + Math.random() * 3 };
     const lerp = (a, b, t) => a + (b - a) * t;
     function update(dt, s) {
@@ -106,10 +146,10 @@
       const moving = !!s.moving;
       const fast = s.speed || 1;
       // 자세 두 가지
-      //  · 옆으로 눕기(어미·어린 돼지의 잠, 젖 먹이기, 진흙 목욕, 배 보이기) — 옆구리를 바닥에 대고 다리를 옆으로 뻗는다
-      //  · 엎드리기(새끼 돼지의 잠) — 배를 깔고 다리를 몸 밑에 접는다
-      const sternal = stage === 'piglet' && a === 'sleep';
-      const lieT = !sternal && (a === 'sleep' || a === 'nurse' || a === 'mud' || a === 'flop') ? 1 : 0;
+      //  · 옆으로 눕기(젖 먹이기·진흙 목욕·배 보이기) — 옆구리를 바닥에 대고 다리를 옆으로 뻗는다
+      //  · 엎드리기(잠) — 모든 돼지가 배를 깔고 다리를 몸 밑에 포근히 접고 잔다
+      const sternal = a === 'sleep';
+      const lieT = !sternal && (a === 'nurse' || a === 'mud' || a === 'flop') ? 1 : 0;
       const sitT = sternal ? 1 : 0;
       st.lie = lerp(st.lie, lieT, 1 - Math.exp(-dt * 3.5));
       st.sit = lerp(st.sit || 0, sitT, 1 - Math.exp(-dt * 4));
@@ -135,22 +175,25 @@
       // 머리 — 먹기·코로 파기·젖 먹기는 고개를 숙인다
       const down = (a === 'eat' || a === 'root' || a === 'suckle' || a === 'drink') ? 0.7 : a === 'sniff' ? 0.3 : 0;
       st.headPitch = lerp(st.headPitch, down, 1 - Math.exp(-dt * 6));
-      head.rotation.x = st.headPitch + (a === 'root' ? Math.sin(st.t * 14) * 0.12 : 0) + st.sit * 0.25;
+      head.rotation.x = st.headPitch + (a === 'root' ? Math.sin(st.t * 14) * 0.12 : 0) + st.sit * 0.06;
       head.rotation.y = a === 'root' ? Math.sin(st.t * 3) * 0.3 : Math.sin(st.t * 0.7) * 0.08 * (1 - st.lie);
       head.rotation.z = -st.lie * 0.18;                          // 누우면 머리를 땅에 기댄다
       // 코를 씰룩 — 늘 조금, 냄새 맡을 때 크게
       snout.scale.y = 1 + Math.sin(st.t * (a === 'sniff' || a === 'root' ? 18 : 4)) * 0.06;
       // 귀 — 걸으면 펄럭
       const flap = moving ? Math.sin(st.t * 11) * 0.25 : Math.sin(st.t * 1.3) * 0.05;
-      ears.forEach((e, i) => { e.rotation.x = flap * (i ? 1 : -1); });
+      if (earGroup) earGroup.rotation.x = flap * 0.6;
+      else ears.forEach((e, i) => { e.rotation.x = flap * (i ? 1 : -1); });
       // 꼬리 — 기분 좋으면 빙글빙글
       tail.rotation.z = st.t * (a === 'happy' || a === 'suckle' || a === 'eat' ? 9 : 1.5);
       // 눈 깜빡임 · 잘 때 감기
       st.blinkAt -= dt;
       if (st.blinkAt <= 0) { st.blink = 0.15; st.blinkAt = 2.5 + Math.random() * 4; }
       st.blink = Math.max(0, st.blink - dt);
-      const shut = a === 'sleep' || st.blink > 0 ? 0.12 : 1;
-      for (const e of eyes) e.scale.y = shut;
+      const shut = a === 'sleep' ? 0.22 : (st.blink > 0 ? 0.12 : 1);
+      const wide = a === 'sleep' ? 1.24 : 1;
+      if (eyeGroup) { eyeGroup.scale.y = shut; eyeGroup.scale.x = wide; }
+      else for (const e of eyes) { e.scale.y = shut; e.scale.x = wide; }
       // 진흙 — 몸 색을 흙빛으로
       const mud = Math.max(0, Math.min(1, s.mud || 0));
       if (Math.abs(mud - st.mud) > 0.01) {

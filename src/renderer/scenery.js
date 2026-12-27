@@ -62,10 +62,10 @@
     const B = g.TP_BATCH;
     const x0 = -YARD.w / 2 - 0.5, x1 = YARD.w / 2 + 0.5, z0 = -YARD.d - 0.5, z1 = 1.0;
     const tmpGeos = [], entries = [];
-    const postGeo = new THREE.BoxGeometry(0.24, 1.48, 0.24); tmpGeos.push(postGeo);
+    const postGeo = new THREE.BoxGeometry(0.28, 1.50, 0.28); tmpGeos.push(postGeo);
     const capGeo = new THREE.ConeGeometry(0.18, 0.18, 4); tmpGeos.push(capGeo);
-    const railXGeo = new THREE.BoxGeometry(1, 0.13, 0.10); tmpGeos.push(railXGeo);
-    const railZGeo = new THREE.BoxGeometry(0.10, 0.13, 1); tmpGeos.push(railZGeo);
+    const railXGeo = new THREE.BoxGeometry(1, 0.15, 0.13); tmpGeos.push(railXGeo);
+    const railZGeo = new THREE.BoxGeometry(0.13, 0.15, 1); tmpGeos.push(railZGeo);
     const white = 0xFFFFFF;
     const q45 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4);
 
@@ -103,13 +103,17 @@
     const tmpGeos = [], fieldEntries = [], hillEntries = [];
     const discGeo = new THREE.CircleGeometry(1, 14); tmpGeos.push(discGeo);
     const rx = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-    for (const [x, z, r, col] of [[-52, -70, 26, 0x99CF6C], [48, -68, 28, 0x8DC662], [6, -90, 34, 0xA4D678], [-82, -45, 22, 0x8AC260], [84, -42, 24, 0x97CD69]]) {
+    for (const [x, z, r, col] of [[-42, -37, 13, 0x99CF6C], [40, -37, 13, 0x8DC662], [4, -39, 14, 0xA2D476], [-62, -33, 14, 0x8AC260], [64, -33, 14, 0x97CD69]]) {
       const m = new THREE.Matrix4().makeTranslation(x, 0.005, z).multiply(rx).multiply(new THREE.Matrix4().makeScale(r, r * 0.72, 1));
       fieldEntries.push({ geo: discGeo, color: col, matrix: m });
     }
     const moundGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); tmpGeos.push(moundGeo);
-    for (const [x, z, s, sy, col] of [[-60, -145, 58, 20, 0x7EBB5E], [12, -165, 76, 26, 0x8AC56B], [86, -142, 54, 18, 0x79B65A], [-125, -120, 48, 17, 0x86C068], [138, -122, 52, 19, 0x80BA61]]) {
-      hillEntries.push({ geo: moundGeo, color: fade(THREE, col, 0.25), matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, -1, z), new THREE.Quaternion(), new THREE.Vector3(s, sy, s * 0.65)) });
+    for (const [x, z, s, sy, col, ft] of [
+      [-48, -46, 25, 2.8, 0x78BD56, 0.08], [-15, -47, 26, 3.2, 0x88CF64, 0.08], [19, -46, 25, 3.0, 0x75BA54, 0.08],
+      [50, -46, 24, 2.7, 0x83C961, 0.08], [-32, -52, 30, 3.7, 0x6DB056, 0.28], [4, -53, 32, 3.9, 0x74B85E, 0.30],
+      [38, -52, 29, 3.6, 0x6EB258, 0.28], [-74, -45, 24, 2.6, 0x76B856, 0.14], [76, -45, 24, 2.7, 0x7DBE5B, 0.14],
+    ]) {
+      hillEntries.push({ geo: moundGeo, color: fade(THREE, col, ft), matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, -0.8, z), new THREE.Quaternion(), new THREE.Vector3(s, sy, s * 0.32)) });
     }
     const fields = new THREE.Group(); fields.add(B.mergeColored(THREE, fieldEntries, { roughness: 0.92 }));
     const hills = new THREE.Group(); hills.add(B.mergeColored(THREE, hillEntries, { roughness: 0.96, fog: false }));
@@ -136,25 +140,32 @@
         entries.push({ geo: blobGeo, color: col, matrix: new THREE.Matrix4().compose(new THREE.Vector3(bx + dx * bs, dy * bs + 0.65 * bs, bz + dz * bs), new THREE.Quaternion(), new THREE.Vector3(r * bs, r * bs * 0.85, r * bs)) });
       }
     }
-    const flGeo = new THREE.SphereGeometry(0.18, 6, 4); tmpGeos.push(flGeo);
-    const flCore = new THREE.SphereGeometry(0.085, 5, 3); tmpGeos.push(flCore);
-    for (let i = 0; i < 28; i++) {
+    const flGeo = new THREE.SphereGeometry(0.10, 5, 4); tmpGeos.push(flGeo);
+    const flCore = new THREE.SphereGeometry(0.072, 5, 3); tmpGeos.push(flCore);
+    const flLeaf = new THREE.SphereGeometry(0.11, 5, 3); tmpGeos.push(flLeaf);
+    const addDaisy = (fxp, fz, pCol, sc) => {
+      entries.push({ geo: flLeaf, color: 0x589C44, matrix: new THREE.Matrix4().compose(new THREE.Vector3(fxp, 0.06 * sc, fz), new THREE.Quaternion(), new THREE.Vector3(1.5 * sc, 0.45 * sc, 1.5 * sc)) });
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + fxp * 0.3;
+        entries.push({ geo: flGeo, color: pCol, matrix: new THREE.Matrix4().compose(new THREE.Vector3(fxp + Math.cos(a) * 0.15 * sc, 0.14 * sc, fz + Math.sin(a) * 0.15 * sc), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a), new THREE.Vector3(1.25 * sc, 0.42 * sc, 0.75 * sc)) });
+      }
+      entries.push({ geo: flCore, color: 0xF4B942, matrix: new THREE.Matrix4().compose(new THREE.Vector3(fxp, 0.18 * sc, fz), new THREE.Quaternion(), new THREE.Vector3(sc, 0.65 * sc, sc)) });
+    };
+    for (let i = 0; i < 24; i++) {
       const side = i % 2 ? 1 : -1;
-      const fz = z1 + 1.0 + (i * 0.85) % 16;
+      const fz = z1 + 1.1 + (i * 0.85) % 15;
       const fxp = side * (3.8 + (i * 1.3) % 11);
-      entries.push({ geo: flGeo, color: i % 3 === 0 ? 0xF8B4C8 : i % 3 === 1 ? 0xFFFDF5 : 0xFFE37E, matrix: new THREE.Matrix4().compose(new THREE.Vector3(fxp, 0.14, fz), new THREE.Quaternion(), new THREE.Vector3(1.15, 0.5, 1.15)) });
-      entries.push({ geo: flCore, color: 0xF4B942, matrix: new THREE.Matrix4().makeTranslation(fxp, 0.22, fz) });
+      addDaisy(fxp, fz, i % 3 === 0 ? 0xF7B0C6 : i % 3 === 1 ? 0xFFFDF5 : 0xFFE37E, 0.92 + (i % 3) * 0.14);
     }
     // 울타리 안쪽 모서리 데이지·부드러운 조약돌 (기존 front 메시 병합 → 드로우콜 +0!)
     const stoneGeo = new THREE.SphereGeometry(0.32, 7, 5); tmpGeos.push(stoneGeo);
     const cornerSpots = [
       [-14.2, -1.2], [-12.8, -0.8], [13.5, -1.4], [14.6, -2.6],
-      [-14.4, -27.2], [-12.0, -28.0], [12.4, -27.8], [14.5, -26.4],
+      [-14.8, -27.6], [14.8, -27.4],
       [-5.2, -0.9], [5.4, -1.0],
     ];
     cornerSpots.forEach(([cx, cz], idx) => {
-      entries.push({ geo: flGeo, color: idx % 2 ? 0xFFFDF5 : 0xFFE37E, matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx, 0.12, cz), new THREE.Quaternion(), new THREE.Vector3(1.05, 0.45, 1.05)) });
-      entries.push({ geo: flCore, color: 0xF4B942, matrix: new THREE.Matrix4().makeTranslation(cx, 0.19, cz) });
+      addDaisy(cx, cz, idx % 2 ? 0xFFFDF5 : 0xFFE37E, 0.95);
       if (idx % 2 === 0) {
         entries.push({ geo: stoneGeo, color: idx % 4 === 0 ? 0xB5AFA2 : 0x9F988A, matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx + 0.65, 0.08, cz - 0.35), new THREE.Quaternion(), new THREE.Vector3(1.2, 0.38, 0.9)) });
       }
@@ -177,43 +188,46 @@
     const m4 = new THREE.Matrix4();
 
     // 원경 초원 바닥
-    if (!scene.fog) scene.fog = new THREE.Fog(SKY_DEFAULT, 80, 220);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 1, 1), hard(0x88C864, { map: texGrassFar }));
-    ground.rotation.x = -Math.PI / 2; ground.position.z = -YARD.d / 2;
+    if (!scene.fog) scene.fog = new THREE.Fog(SKY_DEFAULT, 95, 240);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 82, 1, 1), hard(0x84C960, { map: texGrassFar }));
+    ground.rotation.x = -Math.PI / 2; ground.position.z = -1.0;
     root.add(ground);
 
     // 512px 구역별 손그림 수채 마당 바닥
-    const patchMat = hard(0xFFFFFF, { map: yardTex.coop || texGrassFar });
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(YARD.w + 2.2, YARD.d + 2.4), patchMat);
-    patch.rotation.x = -Math.PI / 2; patch.position.set(0, 0.015, -YARD.d / 2 + 0.35);
+    const patchMat = hard(0xFFFFFF, { map: yardTex.coop || texGrassFar, transparent: true, depthWrite: false });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(YARD.w + 2.4, YARD.d + 7.6), patchMat);
+    patch.rotation.x = -Math.PI / 2; patch.position.set(0, 0.015, -YARD.d / 2 + 2.75);
     root.add(patch);
 
-    // 아기자기한 디오라마 가장자리 흙 테두리(평면에서 둥근 섬 느낌)
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(YARD.w + 2.6, 0.36, YARD.d + 2.8), hard(0xA68158));
-    rim.position.set(0, -0.17, -YARD.d / 2 + 0.35);
-    root.add(rim);
 
-    // 부드러운 클로버·잔디 덤불 (뾰족한 원뿔 뿔 제거!)
+    // 부드러운 부채꼴 잔디 잎 묶음 (조약돌 느낌 제거 + 텃밭 화단 영역 제외)
     const tufts = new THREE.Group(); root.add(tufts);
-    const tuftMat = hard(0x64AE4A);
-    const tuftGeo = new THREE.SphereGeometry(0.16, 6, 4);
-    tuftGeo.scale(1.15, 0.55, 1.15);
+    const tuftMat = hard(0x5CA844);
+    const tuftGeo = new THREE.ConeGeometry(0.085, 0.36, 4);
+    tuftGeo.scale(1.25, 1.0, 0.32);
+    tuftGeo.translate(0, 0.16, 0);
     const TUFT_SPOTS = [];
-    for (let i = 0; i < 42; i++) {
-      const x = -YARD.w / 2 + 1.4 + Math.random() * (YARD.w - 2.8);
-      const z = -YARD.d + 1.4 + Math.random() * (YARD.d - 2.4);
+    for (let i = 0; i < 46; i++) {
+      const x = -YARD.w / 2 + 1.6 + Math.random() * (YARD.w - 3.2);
+      const z = -YARD.d + 1.6 + Math.random() * (YARD.d - 2.8);
+      if (Math.abs(x) < 7.0 && z > -20.2 && z < -5.8) continue;
+      if (Math.hypot(x - 1.6, z + 9.8) < 3.6) continue;
       const midness = 1 - Math.min(1, Math.hypot(x / (YARD.w / 2), (z + YARD.d / 2) / (YARD.d / 2)));
-      if (Math.random() < midness * 0.78) continue;
+      if (Math.random() < midness * 0.75) continue;
       TUFT_SPOTS.push([x, z]);
     }
-    const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFT_SPOTS.length * 3);
+    const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFT_SPOTS.length * 4);
     {
-      const q = new THREE.Quaternion(), p3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+      const q = new THREE.Quaternion(), eul = new THREE.Euler(), p3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
       let n = 0;
       for (const [x, z] of TUFT_SPOTS) {
-        for (let k = 0; k < 3; k++) {
-          const s = 0.7 + Math.random() * 0.65;
-          p3.set(x + (k - 1) * 0.19, 0.05 * s, z + (Math.random() - 0.5) * 0.22);
+        const baseY = Math.random() * Math.PI;
+        for (let k = 0; k < 4; k++) {
+          const s = 0.75 + Math.random() * 0.50;
+          const fan = (k - 1.5) * 0.34;
+          p3.set(x + (k - 1.5) * 0.06, 0.0, z + (k % 2 ? 0.05 : -0.05));
+          eul.set(0.18 * (k % 2 ? 1 : -1), baseY + k * 0.55, fan);
+          q.setFromEuler(eul);
           sc3.set(s, s, s);
           m4.compose(p3, q, sc3); tuftMesh.setMatrixAt(n++, m4);
         }
@@ -262,29 +276,34 @@
     root.add(fields, hills);
 
     const treesObj = buildTreeInstanced(THREE, [
-      [-23, -18, 1.32], [-27, -34, 1.55], [24, -19, 1.30], [28, -36, 1.62],
-      [-8, -42, 1.44], [11, -40, 1.35], [-40, -10, 1.72], [42, -9, 1.68],
-      [-21, 5, 1.15], [22, 6, 1.22],
+      [-22, -19, 1.06], [-26, -33, 1.14], [23, -19, 1.06], [27, -33, 1.16],
+      [-14.6, -35, 1.08], [14.6, -34, 1.05], [-36, -12, 1.22], [37, -11, 1.20],
+      [-21, 5, 1.04], [22, 6, 1.06],
     ]);
     const trees = treesObj.inst;
     root.add(trees);
     const front = buildFrontMerged(THREE, z1);
     root.add(front);
 
-    // 뭉게구름
+    // 뭉게구름 (InstancedMesh 1드로우콜 — 파란 하늘 띠 위를 부드럽게 떠다님)
     const clouds = new THREE.Group();
-    const clMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.65, fog: false });
-    const clPuff = new THREE.SphereGeometry(1, 8, 6);
-    for (const [cx, cy, cz, s] of [[-46, 36, -110, 7.5], [12, 42, -128, 9.2], [62, 34, -104, 6.8], [-12, 31, -92, 5.2]]) {
-      const cg = new THREE.Group();
-      for (const [dx, dy, r] of [[0, 0, 1.0], [-0.9, -0.18, 0.72], [0.95, -0.14, 0.78]]) {
-        const m = new THREE.Mesh(clPuff, clMat);
-        m.position.set(dx * s, dy * s, 0); m.scale.set(r * s, r * s * 0.62, r * s * 0.55);
-        cg.add(m);
+    const clSpecs = [[-33, 4.1, -56, 1.42], [-16, 4.45, -58, 1.62], [2, 4.7, -60, 1.72], [20, 4.35, -57, 1.55], [35, 4.05, -55, 1.38]];
+    const clPuffs = [[0, 0.08, 1.0], [-0.92, -0.14, 0.74], [0.96, -0.10, 0.80], [0.35, 0.24, 0.68]];
+    const clMat = new THREE.MeshBasicMaterial({ color: 0xFFFDFB, transparent: true, opacity: 0.93, fog: false });
+    const clMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), clMat, clSpecs.length * clPuffs.length);
+    {
+      const q = new THREE.Quaternion(), p3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+      let ci = 0;
+      for (const [cx, cy, cz, cs] of clSpecs) {
+        for (const [dx, dy, r] of clPuffs) {
+          p3.set(cx + dx * cs, cy + dy * cs, cz);
+          sc3.set(r * cs * 1.15, r * cs * 0.54, r * cs * 0.45);
+          m4.compose(p3, q, sc3); clMesh.setMatrixAt(ci++, m4);
+        }
       }
-      cg.position.set(cx, cy, cz);
-      clouds.add(cg);
+      clMesh.instanceMatrix.needsUpdate = true;
     }
+    clouds.add(clMesh);
     root.add(clouds);
 
     let skyHex = SKY_DEFAULT, camD = 60, wind = 0.2, lowDetail = false;
@@ -329,7 +348,7 @@
     }
     function setSkyTone(hex, h) {
       skyHex = hex;
-      if (h !== undefined) clouds.visible = h > 6 && h < 19;
+      clouds.visible = !lowDetail && (h === undefined || h < 0.75);
       applyFog();
     }
     function setCamDist(D) { camD = D; applyFog(); }

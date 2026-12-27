@@ -151,6 +151,7 @@ label { display: inline-flex; align-items: center; gap: 4px; }
 }
 @keyframes gIn { from { opacity: 0; transform: translateY(18px); } }
 #granny.hidden, #gAsk.hidden { display: none; }
+#granny:not(.hidden) ~ #gAsk { opacity: 0; pointer-events: none; }
 #gImg {
   width: auto; height: clamp(130px, 22vh, 210px);   /* 예시 화면의 절반 정도 */
   margin: 0 -14px -6px 0; flex: none; pointer-events: none;
@@ -224,7 +225,7 @@ label { display: inline-flex; align-items: center; gap: 4px; }
 #wxBadge #wxTemp:empty { display: none; }
 #wxBadge #wxTemp.warn { color: #C2571F; font-weight: 700; }
 #wxBadge.hidden { display: none; }
-body.uiIdle #wxBadge { opacity: .4; }
+body.uiIdle #wxBadge { opacity: 1; }
 
 /* QR — 휴대폰 사진기로 비추는 그림. 흰 테두리를 잘라내면 안 읽힌다 */
 #granny .gQr { margin: 8px 0 0; text-align: center; }
@@ -259,7 +260,7 @@ body.uiIdle #wxBadge { opacity: .4; }
   box-shadow: 0 3px 0 rgba(43,27,14,.2);
 }
 #gAsk:hover { background: #FFE9A8; }
-body.uiIdle #gAsk { opacity: 0; pointer-events: none; transition: opacity .55s; }
+body.uiIdle #gAsk { opacity: .92; }
 @media (max-width: 640px) { #gImg { height: 110px; margin-right: -10px; } }
 
 /* 메뉴가 떠 있으면 마당을 살짝 가라앉힌다.
@@ -416,7 +417,10 @@ body.uiIdle #quest { opacity: .55; }
 #quest .qDone { font-weight: 700; color: #2E7D32; }
 #quest.dayDone #qMission { opacity: .6; font-size: 15px; }
 #quest.dayDone #qMission .qHead::before { content: '더 해 보고 싶다면 · '; }
-.coopZzz { font-size: 28px; transform: translate(-50%, -100%); pointer-events: none; }
+.coopZzz { display: inline-flex; align-items: flex-end; gap: 3px; font-weight: 800; color: #5C9CE6; text-shadow: 0 1.5px 0 #FFFFFF, 0 0 6px rgba(255,255,255,0.95); }
+.coopZzz .z1 { font-size: 14px; opacity: 0.78; transform: translateY(4px); }
+.coopZzz .z2 { font-size: 19px; opacity: 0.88; transform: translateY(-4px); }
+.coopZzz .z3 { font-size: 25px; opacity: 0.96; transform: translateY(-13px); }
 
 /* 돼지 가족 (2편) */
 .pigCard { background: #FFF1EE; border-color: #E8A79C; }
@@ -425,7 +429,7 @@ body.uiIdle #quest { opacity: .55; }
 /* v2 수업 집중 보호 배너 & 친환경 퇴비 텃밭 카드 */
 #classBanner {
   position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
-  z-index: 45; display: flex; align-items: center; gap: 10px;
+  z-index: 48; display: flex; align-items: center; gap: 10px;
   max-width: min(640px, calc(100vw - 24px));
   padding: 9px 14px; border-radius: 999px;
   background: rgba(255, 250, 236, 0.96); color: #3D2B1F;
@@ -451,7 +455,7 @@ body.uiIdle #quest { opacity: .55; }
   cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
 }
 .zoneBtn:hover { background: rgba(235, 214, 178, 0.55); }
-.zoneBtn.active { background: #6A9E52; color: #FFFFFF; box-shadow: 0 2px 5px rgba(50, 88, 34, 0.25); }
+#zoneTabs .zoneBtn.active, #zoneTabs .zoneBtn.active:hover, #zoneTabs .zoneBtn.active:focus { background: #4D8A38; color: #FFFFFF !important; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22); box-shadow: 0 2px 5px rgba(40, 76, 26, 0.30); }
 .zoneBtn.hidden { display: none; }
 .zoneBtn .zdot {
   position: absolute; top: 3px; right: 5px; width: 8px; height: 8px;
@@ -467,3 +471,39 @@ body.uiIdle #quest { opacity: .55; }
   font-size: 13px; font-weight: 700; white-space: nowrap;
 }
 #perfHint.hidden { display: none; }
+
+
+/* v2.7 퇴비 텃밭 전용 플로팅 액션 바 & 레이아웃 보정 */
+#gardenHud {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  z-index: 36; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px; border-radius: 18px;
+  background: rgba(247, 251, 241, 0.96); border: 2px solid #5E9448;
+  box-shadow: 0 4px 14px rgba(43, 27, 14, 0.18); font-size: 14px; color: #2D4A22;
+}
+#gardenHud.hidden { display: none; }
+#gardenHud .ghStat { font-weight: 700; white-space: nowrap; }
+#gardenHud .ghPill {
+  background: #E8F3DF; border: 1px solid #9EC48B; border-radius: 999px;
+  padding: 3px 9px; font-size: 13px; white-space: nowrap;
+}
+#gardenHud button { white-space: nowrap; }
+#lampHint { white-space: nowrap; font-size: 12px; display: inline-block; margin-left: 4px; }
+#panel .stat:has(#lampHint) { flex-wrap: wrap; row-gap: 4px; }
+.teacherCard { border-color: #8D6E4C; background: #FFFBF0; }
+
+
+#granny:not(.hidden) ~ #gardenHud { bottom: 132px; }
+
+.shareUrlRow { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.shareUrlRow input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; border: 1.5px solid #C9B79C; border-radius: 8px; background: #FFFDF7; }
+.shareUrlRow button { flex-shrink: 0; white-space: nowrap; }
+.pinBadge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #F1E9D6; color: #6B573C; border: 1px solid #D4C3A3; white-space: nowrap; }
+.pinBadge.set { background: #E4F3DC; color: #2D6220; border-color: #8FC07B; }
+
+.teacherCard { padding: 10px 12px; }
+.teacherCard h4 { margin: 0 0 6px; }
+.teacherCard .sw { padding: 3px 0; }
+.teacherCard .tiny { margin: 4px 0 6px; line-height: 1.4; }
+#classQrWrap { margin-top: 6px !important; }

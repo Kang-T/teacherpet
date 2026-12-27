@@ -195,7 +195,7 @@
     ok('QR 늘 검은 칸이 검다', q && at(n - 8, 8) === 1, '');
     const m0 = T.qr('같은 글', 0), m3 = T.qr('같은 글', 3);
     let sameMask = true;
-    if (m0 && m3) { for (let r = 0; r < m0.n && sameMask; r++) for (let c = 0; c < m0.n; c++) if (m0.rows[r][c] !== m3.rows[r][c]) { sameMask = false; break; } }
+    if (m0 && m3) { const diff = (r) => m0.rows[r].some((v, c) => v !== m3.rows[r][c]); sameMask = !m0.rows.some((_, r) => diff(r)); }
     ok('QR 마스크가 실제로 다르게 나온다', m0 && m3 && !sameMask, '');
     ok('새로 시작이 저장을 먼저 멈춘다', T.wipeReady(), '__tpWipe 가 없으면 지운 농장이 되살아난다');
 
