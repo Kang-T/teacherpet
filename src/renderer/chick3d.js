@@ -87,14 +87,14 @@
       eye.rotation.y = side * (L ? L.eyeRotY : 0.35); head.add(eye);
       const tag = side < 0 ? 'L' : 'R';
       const ball = glbPart(`chick_eye_${tag}`) || new THREE.Mesh(S(0.24), hard(P.eye, { roughness: 0.12 })); eye.add(ball);
-      const hlGeo = glbKey ? new THREE.SphereGeometry(0.085, 6, 4) : S(0.085);
-      const hl2Geo = glbKey ? new THREE.SphereGeometry(0.04, 6, 4) : S(0.04);
-      const hl = new THREE.Mesh(hlGeo, hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.55 : 0.8 }));
-      hl.position.set(L ? (-0.025 * side) : (-0.07 * side + 0.03), L ? L.eyeR * 0.32 : 0.1, L ? L.eyeR * 0.88 : 0.19);
-      eye.add(hl); eye.userData.hl = hl;
-      const hl2 = new THREE.Mesh(hl2Geo, hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.35 : 0.7 }));
-      hl2.position.set(L ? (0.025 * side) : (0.07 * side), L ? -L.eyeR * 0.28 : -0.09, L ? L.eyeR * 0.88 : 0.2);
-      eye.add(hl2); eye.userData.hl2 = hl2;
+      if (!glbKey) {
+        const hl = new THREE.Mesh(S(0.085), hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.55 : 0.8 }));
+        hl.position.set(L ? (-0.025 * side) : (-0.07 * side + 0.03), L ? L.eyeR * 0.32 : 0.1, L ? L.eyeR * 0.88 : 0.19);
+        eye.add(hl); eye.userData.hl = hl;
+        const hl2 = new THREE.Mesh(S(0.04), hard(0xFFFFFF, { emissive: 0xFFFFFF, emissiveIntensity: L ? 0.35 : 0.7 }));
+        hl2.position.set(L ? (0.025 * side) : (0.07 * side), L ? -L.eyeR * 0.28 : -0.09, L ? L.eyeR * 0.88 : 0.2);
+        eye.add(hl2); eye.userData.hl2 = hl2;
+      }
       // 눈꺼풀: 위(졸림·화남)와 아래(웃음)에서 덮는 반구
       const lidTopGlb = glbPart(`chick_lid_top_${tag}`);
       const lidBotGlb = glbPart(`chick_lid_bot_${tag}`);
@@ -104,17 +104,18 @@
       const lidBot = lidBotGlb || new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lidMat);
       lidTop.position.z = -0.01; eye.add(lidTop); eye.userData.lidTop = lidTop;
       lidBot.position.z = -0.01; eye.add(lidBot); eye.userData.lidBot = lidBot;
-      lidTop.rotation.x = -Math.PI * 0.5 - 1.6; lidBot.rotation.x = Math.PI * 0.5 + 1.6; // 기본: 활짝
+      lidTop.rotation.x = -Math.PI * 0.5 - 1.6; lidBot.rotation.x = Math.PI * 0.5 + 1.6; lidTop.visible = false; lidBot.visible = false; // 기본: 활짝
       // 눈썹
       const brow = new THREE.Mesh(L ? new THREE.BoxGeometry(0.18, 0.045, 0.04) : new THREE.BoxGeometry(0.34, 0.09, 0.07), hard(0x6B4423));
       brow.position.set(side * (L ? L.eye[0] : 0.4), L ? L.browY : 1.06, L ? L.eye[2] : 0.8); brow.rotation.y = side * (L ? L.eyeRotY : 0.35); brow.visible = false; head.add(brow); eye.userData.brow = brow;
       const tearGeo = glbKey ? new THREE.SphereGeometry(0.07, 6, 4) : S(0.07);
       const tear = new THREE.Mesh(tearGeo, hard(0x7EC8FF, { roughness: 0.2, transparent: true, opacity: 0.9 })); tear.scale.set(0.8, 1.3, 0.8); tear.position.set(side * (L ? 0.06 : 0.12), L ? -0.14 : -0.3, L ? 0.09 : 0.16); tear.visible = false; eye.add(tear); eye.userData.tear = tear;
       eyes.push(eye);
-      const cheekGlb = glbPart(`chick_cheek_${tag}`, { transparent: true, opacity: 0.5, roughness: 1 });
-      const cheek = cheekGlb || new THREE.Mesh(S(0.2), hard(P.cheek, { transparent: true, opacity: 0.5, roughness: 1 }));
-      if (!cheekGlb) cheek.scale.set(1, 0.7, 0.3);
-      cheek.position.set(side * (L ? L.eye[0] + 0.04 : 0.62), L ? L.eye[1] - 0.12 : 0.42, L ? L.eye[2] - 0.05 : 0.72); head.add(cheek); eye.userData.cheek = cheek;
+      if (!glbKey) {
+        const cheek = new THREE.Mesh(S(0.2), hard(P.cheek, { transparent: true, opacity: 0.5, roughness: 1 }));
+        cheek.scale.set(1, 0.7, 0.3);
+        cheek.position.set(side * (L ? L.eye[0] + 0.04 : 0.62), L ? L.eye[1] - 0.12 : 0.42, L ? L.eye[2] - 0.05 : 0.72); head.add(cheek); eye.userData.cheek = cheek;
+      }
     }
     // 부리 (위/아래 — GLB 부리는 +Z가 정면이라 기본 회전각이 0이다)
     const beakBaseRotX = glbKey ? 0 : Math.PI / 2;
@@ -484,20 +485,21 @@
         const botT = Math.PI * 0.5 + 1.6 - Math.min(1, smile) * 1.6;
         e.userData.lidTop.rotation.x = lerp(e.userData.lidTop.rotation.x, topT, 1 - Math.exp(-dt * 8));
         e.userData.lidBot.rotation.x = lerp(e.userData.lidBot.rotation.x, botT, 1 - Math.exp(-dt * 8));
-        e.userData.lidTop.visible = !(topT < -3.05 && Math.abs(e.userData.lidTop.rotation.x - topT) < 0.05);
-        e.userData.lidBot.visible = !(botT > 3.05 && Math.abs(e.userData.lidBot.rotation.x - botT) < 0.05);
+        e.userData.lidTop.visible = !(topT < -2.95);
+        e.userData.lidBot.visible = !(botT > 2.95);
         const br = e.userData.brow; br.visible = angry > 0.15 || sad > 0.15;
         const target = angry > 0.15 ? side * 0.75 * angry : -side * 0.65 * sad; // 안쪽 내려감(화) / 안쪽 올라감(슬픔)
         br.rotation.z = lerp(br.rotation.z, target, 1 - Math.exp(-dt * 6)); br.position.y = (L ? L.browY : 1.06) - angry * (L ? 0.06 : 0.12) + sad * (L ? 0.03 : 0.06);
         e.userData.tear.visible = sad > 0.6 && Math.sin(st.t * 2) > -0.3;
         const covered = Math.max(smile, droop, angry * 0.6) > 0.7 || a === 'sleep';
-        e.userData.hl.visible = !covered; e.userData.hl2.visible = !covered;
+        if (e.userData.hl) e.userData.hl.visible = !covered;
+        if (e.userData.hl2) e.userData.hl2.visible = !covered;
         // 집중: 눈을 조금 키우고 하이라이트를 줄여 동공이 커진 느낌을 낸다
         const f = st.focus;
         e.scale.x = 1 + f * 0.2; e.scale.z = 1 + f * 0.2;
-        e.userData.hl.scale.setScalar(1 - f * 0.45);
-        e.userData.hl2.scale.setScalar(1 - f * 0.55);
-        if (!L) e.userData.cheek.material.opacity = 0.12 + smile * 0.55;
+        if (e.userData.hl) e.userData.hl.scale.setScalar(1 - f * 0.45);
+        if (e.userData.hl2) e.userData.hl2.scale.setScalar(1 - f * 0.55);
+        if (!L && e.userData.cheek) e.userData.cheek.material.opacity = 0.12 + smile * 0.55;
       }
       // 집중도 (커서를 노려볼 때)
       st.focus = lerp(st.focus || 0, (a === 'peckat' || a === 'cock' || a === 'gopeckat' || ctl.focus) ? 1 : 0, 1 - Math.exp(-dt * 7));

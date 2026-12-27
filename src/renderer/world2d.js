@@ -2,6 +2,12 @@
 // WebGL 초기화 실패, 컨텍스트 유실(webglcontextlost), 또는 사용자가 "2D 호환 모드"를 켰을 때
 // 시뮬레이션(sim/)과 저장 데이터(localStorage)를 100% 공유한 채 2D Canvas로 그린다.
 (function (global) {
+  const PROP_ZONE = {
+    coop: 'coop', nest: 'coop', lamp: 'coop', basket: 'coop', perch: 'coop',
+    feeder: 'coop', feeder2: 'coop', waterer: 'coop', wormbucket: 'coop', dustpit: 'coop',
+    pigsty: 'pig', trough: 'pig', wallow: 'pig',
+    garden: 'garden',
+  };
   function drawSkyAndYard(ctx, world, W, H, skyHex) {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, skyHex);
@@ -16,14 +22,15 @@
     const p2 = world.project(world.YARD.w / 2, 0, -world.YARD.d);
     const p3 = world.project(world.YARD.w / 2, 0, 0.8);
     const p4 = world.project(-world.YARD.w / 2, 0, 0.8);
-    ctx.fillStyle = 'rgba(154, 212, 120, 0.72)';
+    const zYardCol = world.zone === 'pig' ? 'rgba(164, 200, 126, 0.80)' : world.zone === 'garden' ? 'rgba(148, 208, 122, 0.82)' : 'rgba(154, 212, 120, 0.74)';
+    ctx.fillStyle = zYardCol;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
     ctx.closePath();
     ctx.fill();
 
     // 울타리(뒤·좌·우)
-    ctx.strokeStyle = '#EAD8B6';
+    ctx.strokeStyle = world.zone === 'pig' ? '#A47145' : world.zone === 'garden' ? '#E4DFC8' : '#EAD8B6';
     ctx.lineWidth = Math.max(2, world.pxPerUnit * 0.08);
     ctx.beginPath();
     ctx.moveTo(p4.x, p4.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
@@ -99,6 +106,46 @@
     } else if (name === 'trough') {
       drawBlob(ctx, sx, sy, u * 1.3, u * 0.38);
       ctx.fillStyle = '#A87C4F'; ctx.fillRect(sx - u * 1.15, sy - u * 0.55, u * 2.3, u * 0.55);
+    } else if (name === 'pigsty') {
+      drawBlob(ctx, sx, sy - u * 0.4, u * 3.0, u * 1.1);
+      // 통나무 울타리(뒤·좌·우)
+      ctx.strokeStyle = '#A97848'; ctx.lineWidth = Math.max(2, u * 0.14);
+      ctx.strokeRect(sx - u * 2.6, sy - u * 1.9, u * 5.4, u * 2.3);
+      // 짚자리
+      ctx.fillStyle = '#E8C66D';
+      ctx.beginPath(); ctx.ellipse(sx, sy - u * 0.9, u * 1.65, u * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+      // 반지붕 쉼터
+      ctx.fillStyle = '#8E6139';
+      ctx.fillRect(sx - u * 2.2, sy - u * 2.45, u * 4.4, u * 1.1);
+      ctx.fillStyle = '#C86D52';
+      ctx.beginPath();
+      ctx.moveTo(sx - u * 2.45, sy - u * 2.2); ctx.lineTo(sx + u * 2.45, sy - u * 2.2);
+      ctx.lineTo(sx + u * 2.15, sy - u * 3.05); ctx.lineTo(sx - u * 2.15, sy - u * 3.05);
+      ctx.closePath(); ctx.fill();
+      // 화장실 표지판
+      ctx.fillStyle = '#FFF4DF'; ctx.fillRect(sx + u * 2.0, sy - u * 0.9, u * 0.65, u * 0.42);
+    } else if (name === 'garden') {
+      drawBlob(ctx, sx - u * 0.3, sy + u * 0.2, u * 2.2, u * 0.75);
+      // 퇴비통
+      ctx.fillStyle = '#8D6239'; ctx.fillRect(sx - u * 2.4, sy - u * 1.05, u * 0.95, u * 1.05);
+      ctx.fillStyle = '#5A3B23'; ctx.fillRect(sx - u * 2.32, sy - u * 1.12, u * 0.79, u * 0.2);
+      // 나무 텃밭 상자 + 흙
+      ctx.fillStyle = '#B98552'; ctx.fillRect(sx - u * 1.25, sy - u * 0.55, u * 2.5, u * 0.9);
+      ctx.fillStyle = '#6B4A2E'; ctx.fillRect(sx - u * 1.1, sy - u * 0.45, u * 2.2, u * 0.68);
+      const st = (obj.userData && obj.userData.stage) || 0;
+      for (let r = -1; r <= 1; r++) {
+        for (let c = -1; c <= 1; c++) {
+          const cx = sx + c * u * 0.62, cy = sy - u * 0.14 + r * u * 0.18;
+          if (st === 1) {
+            ctx.fillStyle = '#8AD15E'; ctx.beginPath(); ctx.arc(cx, cy, u * 0.11, 0, Math.PI * 2); ctx.fill();
+          } else if (st === 2) {
+            ctx.fillStyle = '#58B24B'; ctx.beginPath(); ctx.arc(cx, cy - u * 0.05, u * 0.18, 0, Math.PI * 2); ctx.fill();
+          } else if (st >= 3) {
+            ctx.fillStyle = r === 1 ? '#F28C38' : '#56B84D';
+            ctx.beginPath(); ctx.arc(cx, cy - u * 0.08, u * 0.23, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
     }
   }
 
@@ -263,21 +310,24 @@
         : '#BFE0FA';
       drawSkyAndYard(ctx, world, W, H, sky);
       const items = [];
+      const curZ = world.zone || 'coop';
       for (const [name, obj] of Object.entries(world.props || {})) {
         if (!obj || !obj.visible) continue;
+        if ((PROP_ZONE[name] || 'coop') !== curZ) continue;
         items.push({ z: obj.position.z, draw: () => {
+          if (name === 'garden' && world.gardenStage !== undefined) { obj.userData = obj.userData || {}; obj.userData.stage = world.gardenStage; }
           const s = world.project(obj.position.x, obj.position.y, obj.position.z);
           drawProp2D(ctx, name, obj, s.x, s.y, world.pxPerUnit);
         }});
       }
-      for (const b of world.birds.values()) {
+      if (curZ === 'coop') for (const b of world.birds.values()) {
         if (!b.holder || !b.holder.visible) continue;
         items.push({ z: b.holder.position.z, draw: () => {
           const s = world.project(b.holder.position.x, b.holder.position.y, b.holder.position.z);
           drawBird2D(ctx, b, s.x, s.y, world.pxPerUnit);
         }});
       }
-      for (const p of world.pigs.values()) {
+      if (curZ === 'pig') for (const p of world.pigs.values()) {
         if (!p.holder || !p.holder.visible) continue;
         items.push({ z: p.holder.position.z, draw: () => {
           const s = world.project(p.holder.position.x, p.holder.position.y, p.holder.position.z);
@@ -364,6 +414,16 @@
     world.setTrough = () => {};
     world.setWallow = () => {};
     world.setMound = () => {};
+    world.zone = 'coop';
+    world.setZone = (z) => { world.zone = (z === 'pig' || z === 'garden') ? z : 'coop'; return world.zone; };
+    world.gardenStage = 0; world.gardenCompost = 0;
+    world.setGarden = (stage, compost) => {
+      world.gardenStage = stage || 0; world.gardenCompost = compost || 0;
+      if (world.props.garden) {
+        world.props.garden.userData = world.props.garden.userData || {};
+        world.props.garden.userData.stage = world.gardenStage;
+      }
+    };
     world.makeWorm = () => ({ group: stubGroup(), update() {} });
     world.setWormCount = () => {};
     world.addShells = () => stubGroup();
@@ -373,13 +433,14 @@
     world.addPickable = () => {};
     world.removePickable = () => {};
     world.pick = (px, py) => {
-      for (const b of world.birds.values()) {
+      const curZ = world.zone || 'coop';
+      if (curZ === 'coop') for (const b of world.birds.values()) {
         if (!b.holder.visible) continue;
         const s = world.project(b.holder.position.x, world.heightOf(b) * 0.5, b.holder.position.z);
         if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.1) return { type: 'bird', id: b.id };
       }
       for (const [k, obj] of Object.entries(world.props)) {
-        if (!obj.visible) continue;
+        if (!obj.visible || (PROP_ZONE[k] || 'coop') !== curZ) continue;
         const s = world.project(obj.position.x, 0.5, obj.position.z);
         if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.5) return { type: 'prop', name: k };
       }

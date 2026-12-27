@@ -1,9 +1,7 @@
-"""Build cute low-poly pig.glb shared by sow, grower, and piglet stages.
+"""Build sculpted cute figurine pig.glb & spotted piglet.glb for TeacherPet 3D v2.5.
 
-Coordinate mapping (export_yup=True):
-  Three.js (tx, ty, tz)  <-->  Blender (tx, -tz, ty)
-All meshes are modeled at sow scale (k=1.0, headK=1.0) in their parent pivot frames so
-pig3d.js can scale by SIZE[stage] and headK while preserving all animations and mud tinting.
+Draw-call optimized: snout + nostrils + rosy cheek blush are merged directly into pig_skull,
+and glossy catchlights are baked into pig_eye_L/R (cuts ~7 runtime draw calls per pig!).
 """
 import math
 import os
@@ -15,142 +13,163 @@ from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(__file__))
 import bird_common as BC
 
-OUT_PATH = os.path.join(BC.OUT_DIR, "pig.glb")
-
-PINK = BC.hex_rgba(0xF6BFB8)
-BELLY = BC.hex_rgba(0xFBD9D3)
-SNOUT = BC.hex_rgba(0xF19C98)
-NOSTRIL = BC.hex_rgba(0x7A3E3A)
-HOOF = BC.hex_rgba(0x5A3A30)
-EYE_DARK = BC.hex_rgba(0x1E1410)
+PINK = BC.hex_rgba(0xF7BFC0)
+BELLY = BC.hex_rgba(0xFDE0DC)
+SNOUT = BC.hex_rgba(0xF19896)
+NOSTRIL = BC.hex_rgba(0x6E3733)
+HOOF = BC.hex_rgba(0x5E3C32)
+EAR_INNER = BC.hex_rgba(0xF29FA8)
+EYE_DARK = BC.hex_rgba(0x2B1912)
+EYE_GLINT = (1.0, 0.99, 0.97, 1.0)
 CHEEK = BC.hex_rgba(0xF58FA0)
+SPOT_BROWN = BC.hex_rgba(0x9E6F58)
 
 
-def lerp_rgba(a, b, t):
-    k = max(0.0, min(1.0, t))
-    return tuple(a[i] * (1.0 - k) + b[i] * k for i in range(4))
+def lerp(a, b, t):
+    return BC.lerp_rgba(a, b, t)
 
 
-def build_torso(mat):
+def spot_weight(x, y, z, spots):
+    w = 0.0
+    for sx, sy, sz, sr in spots:
+        d = math.sqrt((x - sx) ** 2 + (y - sy) ** 2 + (z - sz) ** 2)
+        if d < sr:
+            w = max(w, min(1.0, (sr - d) / (sr * 0.28)))
+    return w
+
+
+def build_torso(mat, spotted=False):
     bm = bmesh.new()
-    BC.add_ellipsoid_to_bm(bm, 14, 9, 1.0, 0.88, 1.45, Matrix.Translation((0.0, 1.15, 0.0)))
+    spots = [
+        (0.42, 1.65, -0.35, 0.56),
+        (-0.55, 1.48, 0.45, 0.46),
+        (0.10, 1.52, -1.05, 0.42),
+    ] if spotted else []
 
-    def torso_col(_tx, ty, tz):
-        # Soft lighter belly patch underneath
-        if ty < 1.12 and abs(tz) < 1.35:
-            w = max(0.0, min(1.0, (1.12 - ty) / 0.55))
-            return lerp_rgba(PINK, BELLY, w * 0.85)
-        return PINK
+    def chubby_pig(x, y, z, _th, _ph):
+        rump = 1.0 + 0.06 * max(0.0, -z / 1.4)
+        return (x * rump, y, z)
+
+    BC.add_ellipsoid_to_bm(bm, 18, 11, 1.02, 0.90, 1.46, Matrix.Translation((0.0, 1.15, 0.0)), chubby_pig)
+
+    def torso_col(tx, ty, tz):
+        c = PINK
+        if ty < 1.15 and abs(tz) < 1.38:
+            c = lerp(PINK, BELLY, max(0.0, min(1.0, (1.15 - ty) / 0.52)) * 0.88)
+        if spots:
+            sw = spot_weight(tx, ty, tz, spots)
+            if sw > 0:
+                c = lerp(c, SPOT_BROWN, sw * 0.92)
+        ao = 0.0
+        if ty < 0.78:
+            ao = max(ao, min(1.0, (0.78 - ty) / 0.58) * 0.28)
+        if tz > 1.05 and ty > 0.85:
+            ao = max(ao, min(1.0, (tz - 1.05) / 0.45) * 0.16)
+        if ao > 0:
+            sh = (0.84, 0.63, 0.61, 1.0)
+            c = tuple(c[i] * ((1.0 - ao) + sh[i] * ao) if i < 3 else 1.0 for i in range(4))
+        return c
 
     BC.link_obj("pig_torso", bm, mat, True, torso_col)
 
 
-def build_skull(mat):
+def build_skull_merged(mat, spotted=False):
     bm = bmesh.new()
-    BC.add_ellipsoid_to_bm(bm, 12, 8, 0.62, 0.59, 0.59)
-    BC.link_obj("pig_skull", bm, mat, True)
+    st = {}
 
+    def chubby_head(x, y, z, _th, _ph):
+        cheek = 1.0 + (0.09 if y < 0.05 else 0.0)
+        return (x * cheek, y, z)
 
-def build_snout(mat):
-    bm = bmesh.new()
-    # Flat snout disc pointing along +Z centered at local origin
-    BC.add_capped_cyl(bm, (0.0, 0.0, -0.14), (0.0, 0.0, 0.14), 0.34, 0.30, 12)
-    # 2 dark nostrils painted with vertex color
-    loop_colors = []
-    bm.faces.ensure_lookup_table()
-    base_count = len(bm.faces)
-    for _ in range(base_count):
-        loop_colors.append(SNOUT)
+    BC.add_ellipsoid_to_bm(bm, 16, 10, 0.64, 0.60, 0.61, None, chubby_head)
+    layer = bm.faces.layers.int.new("cidx")
+    pal = st.setdefault("_pal", [(1.0, 1.0, 1.0, 1.0)])
+    for f in bm.faces:
+        f[layer] = -1
+
+    BC.add_capped_cyl(bm, (0.0, -0.10, 0.48), (0.0, -0.10, 0.74), 0.34, 0.30, 14)
+    BC._paint_new_faces(bm, st, SNOUT)
+
     for sx in (-1, 1):
-        before = len(bm.faces)
-        BC.add_capped_cyl(bm, (sx * 0.11, 0.0, 0.12), (sx * 0.11, 0.0, 0.165), 0.055, 0.055, 6)
-        bm.faces.ensure_lookup_table()
-        for f in bm.faces[before:]:
-            loop_colors.append(NOSTRIL)
+        BC.add_capped_cyl(bm, (sx * 0.11, -0.10, 0.72), (sx * 0.11, -0.10, 0.77), 0.055, 0.052, 7)
+    BC._paint_new_faces(bm, st, NOSTRIL)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("pig_snout")
+    layer = bm.faces.layers.int.get("cidx")
+    face_idxs = [f[layer] for f in bm.faces]
+    mesh = bpy.data.meshes.new("pig_skull")
     bm.to_mesh(mesh)
     bm.free()
+
     attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
-    idx = 0
-    for poly_i, poly in enumerate(mesh.polygons):
-        col = BC.col_linear(loop_colors[poly_i] if poly_i < len(loop_colors) else SNOUT)
-        for _ in poly.loop_indices:
-            attr.data[idx].color = col
-            idx += 1
-    obj = bpy.data.objects.new("pig_snout", mesh)
+    verts = mesh.vertices
+    head_spots = [(0.34, 0.38, 0.12, 0.36)] if spotted else []
+    for pi, poly in enumerate(mesh.polygons):
+        fi = face_idxs[pi]
+        if fi > 0 and fi < len(pal):
+            fixed = BC.col_linear(pal[fi])
+            for li in poly.loop_indices:
+                attr.data[li].color = fixed
+            continue
+        for li in poly.loop_indices:
+            v = verts[mesh.loops[li].vertex_index].co
+            tx, ty, tz = v.x, v.z, -v.y
+            c = PINK
+            for sx in (-1, 1):
+                dx = (tx - sx * 0.38) / 0.18
+                dy = (ty + 0.08) / 0.14
+                dz = (tz - 0.40) / 0.24
+                d = math.sqrt(dx * dx + dy * dy + dz * dz)
+                if d < 1.0 and tz > 0.18:
+                    c = lerp(c, CHEEK, ((1.0 - d) ** 1.5) * 0.65)
+            if head_spots:
+                sw = spot_weight(tx, ty, tz, head_spots)
+                if sw > 0:
+                    c = lerp(c, SPOT_BROWN, sw * 0.9)
+            ao = min(1.0, max(0.0, (-0.14 - ty) / 0.50)) * 0.24
+            sh = (0.84, 0.63, 0.61, 1.0)
+            c = tuple(c[i] * ((1.0 - ao) + sh[i] * ao) if i < 3 else 1.0 for i in range(4))
+            attr.data[li].color = BC.col_linear(c)
+
+    obj = bpy.data.objects.new("pig_skull", mesh)
     obj.data.materials.append(mat)
     for p in obj.data.polygons:
         p.use_smooth = True
     bpy.context.collection.objects.link(obj)
 
 
-def build_ear(name, side, mat):
+def build_ear(name, side, mat, spotted=False):
     bm = bmesh.new()
-    segs = 4
-    m = Matrix.Translation((0.0, 0.18, 0.05)) @ Matrix.Rotation(0.55, 4, "X") @ Matrix.Rotation(side * -0.35, 4, "Z")
-    tip = bm.verts.new(BC.t2b(*(m @ Vector((0.0, 0.23, 0.0)))))
-    ring = [bm.verts.new(BC.t2b(*(m @ Vector((math.cos(i / segs * math.tau) * 0.22, -0.23, math.sin(i / segs * math.tau) * 0.08))))) for i in range(segs)]
-    for i in range(segs):
-        ni = (i + 1) % segs
-        bm.faces.new((ring[i], ring[ni], tip))
-    bm.faces.new(list(reversed(ring)))
-    BC.link_obj(name, bm, mat, True)
+    m = Matrix.Translation((0.0, 0.18, 0.05)) @ Matrix.Rotation(0.62, 4, "X") @ Matrix.Rotation(side * -0.40, 4, "Z")
+    BC.add_ellipsoid_to_bm(bm, 10, 6, 0.22, 0.26, 0.068, m, lambda x, y, z, _t, _p: (x * (1.0 - max(0.0, y) * 1.4), y, z))
+    base_col = SPOT_BROWN if (spotted and side > 0) else PINK
+    def ear_col(_tx, _ty, tz):
+        return EAR_INNER if tz > 0.065 else base_col
+    BC.link_obj(name, bm, mat, True, ear_col)
 
 
 def build_leg(name, mat):
     bm = bmesh.new()
-    loop_colors = []
-    before = len(bm.faces)
-    BC.add_capped_cyl(bm, (0.0, -0.005, 0.0), (0.0, -0.54, 0.0), 0.20, 0.18, 8)
-    bm.faces.ensure_lookup_table()
-    for _ in bm.faces[before:]:
-        loop_colors.append(PINK)
-
-    before2 = len(bm.faces)
-    BC.add_capped_cyl(bm, (0.0, -0.53, 0.0), (0.0, -0.64, 0.0), 0.19, 0.20, 8)
-    bm.faces.ensure_lookup_table()
-    for _ in bm.faces[before2:]:
-        loop_colors.append(HOOF)
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
-    idx = 0
-    for poly_i, poly in enumerate(mesh.polygons):
-        col = BC.col_linear(loop_colors[poly_i] if poly_i < len(loop_colors) else PINK)
-        for _ in poly.loop_indices:
-            attr.data[idx].color = col
-            idx += 1
-    obj = bpy.data.objects.new(name, mesh)
-    obj.data.materials.append(mat)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    bpy.context.collection.objects.link(obj)
+    st = {}
+    BC.add_capped_cyl(bm, (0.0, -0.005, 0.0), (0.0, -0.52, 0.0), 0.21, 0.185, 10)
+    BC._paint_new_faces(bm, st, PINK)
+    BC.add_capped_cyl(bm, (0.0, -0.51, 0.0), (0.0, -0.64, 0.0), 0.195, 0.205, 10)
+    BC._paint_new_faces(bm, st, HOOF)
+    BC._link_layered(name, bm, st, mat, True)
 
 
 def build_tail(mat):
     bm = bmesh.new()
-    major = 0.13
-    minor = 0.045
-    segs_u = 10
-    segs_v = 5
+    major, minor, segs_u, segs_v = 0.135, 0.048, 12, 6
     rings = []
     for iu in range(segs_u + 1):
-        th = (iu / segs_u) * math.pi * 1.6
-        cx = 0.0
-        cy = math.sin(th) * major
-        cz = -math.cos(th) * major
+        th = (iu / segs_u) * math.pi * 1.7
+        cy, cz = math.sin(th) * major, -math.cos(th) * major
         row = []
         for iv in range(segs_v):
             ph = iv / segs_v * math.tau
-            ny = math.sin(th) * math.cos(ph)
-            nz = -math.cos(th) * math.cos(ph)
-            nx = math.sin(ph)
-            row.append(bm.verts.new(BC.t2b(cx + nx * minor, cy + ny * minor, cz + nz * minor)))
+            ny, nz, nx = math.sin(th) * math.cos(ph), -math.cos(th) * math.cos(ph), math.sin(ph)
+            row.append(bm.verts.new(BC.t2b(nx * minor, cy + ny * minor, cz + nz * minor)))
         rings.append(row)
     for iu in range(segs_u):
         for iv in range(segs_v):
@@ -161,46 +180,41 @@ def build_tail(mat):
     BC.link_obj("pig_tail", bm, mat, True)
 
 
-def build_eye(name, mat):
+def build_eye(name, side, mat):
     bm = bmesh.new()
-    BC.add_ellipsoid_to_bm(bm, 8, 5, 0.085, 0.085, 0.085)
-    BC.link_obj(name, bm, mat, True)
+    r = 0.088
+    def eye_col(tx, ty, tz):
+        if tz > r * 0.45 and ty > r * 0.16 and abs(tx - side * 0.015) < 0.036:
+            return EYE_GLINT
+        return EYE_DARK
+    BC.add_ellipsoid_to_bm(bm, 10, 6, r, r, r)
+    BC.link_obj(name, bm, mat, True, eye_col)
 
 
-def build_cheek(name, mat):
-    bm = bmesh.new()
-    BC.add_ellipsoid_to_bm(bm, 6, 4, 0.10, 0.06, 0.04)
-    BC.link_obj(name, bm, mat, True)
-
-
-def main():
+def build_variant(filename, spotted):
     BC.clear_scene()
     os.makedirs(BC.OUT_DIR, exist_ok=True)
+    out = os.path.join(BC.OUT_DIR, filename)
 
-    torso_mat = BC.make_vcol_material("pig_torso_mat", roughness=0.85)
-    skin_mat = BC.make_solid_material("pig_skin_mat", PINK, roughness=0.85)
-    snout_mat = BC.make_vcol_material("pig_snout_mat", roughness=0.65)
-    leg_mat = BC.make_vcol_material("pig_leg_mat", roughness=0.78)
-    eye_mat = BC.make_solid_material("pig_eye_mat", EYE_DARK, roughness=0.28)
-    cheek_mat = BC.make_solid_material("pig_cheek_mat", CHEEK, roughness=0.92)
+    vcol_mat = BC.make_vcol_material("pig_vcol_mat", roughness=0.82)
+    snout_mat = BC.make_vcol_material("pig_snout_mat", roughness=0.68)
+    skin_mat = BC.make_solid_material("pig_skin_mat", PINK, roughness=0.82)
+    eye_mat = BC.make_vcol_material("pig_eye_mat", roughness=0.22)
 
-    build_torso(torso_mat)
-    build_skull(skin_mat)
-    build_snout(snout_mat)
-    build_ear("pig_ear_L", -1, skin_mat)
-    build_ear("pig_ear_R", 1, skin_mat)
-    build_leg("pig_leg_FL", leg_mat)
-    build_leg("pig_leg_FR", leg_mat)
-    build_leg("pig_leg_BL", leg_mat)
-    build_leg("pig_leg_BR", leg_mat)
+    build_torso(vcol_mat, spotted)
+    build_skull_merged(snout_mat, spotted)
+    build_ear("pig_ear_L", -1, vcol_mat, spotted)
+    build_ear("pig_ear_R", 1, vcol_mat, spotted)
+    build_leg("pig_leg_FL", vcol_mat)
+    build_leg("pig_leg_FR", vcol_mat)
+    build_leg("pig_leg_BL", vcol_mat)
+    build_leg("pig_leg_BR", vcol_mat)
     build_tail(skin_mat)
-    build_eye("pig_eye_L", eye_mat)
-    build_eye("pig_eye_R", eye_mat)
-    build_cheek("pig_cheek_L", cheek_mat)
-    build_cheek("pig_cheek_R", cheek_mat)
+    build_eye("pig_eye_L", -1, eye_mat)
+    build_eye("pig_eye_R", 1, eye_mat)
 
     bpy.ops.export_scene.gltf(
-        filepath=OUT_PATH,
+        filepath=out,
         export_format="GLB",
         export_yup=True,
         export_apply=True,
@@ -209,7 +223,12 @@ def main():
         export_materials="EXPORT",
         export_vertex_color="MATERIAL",
     )
-    print(f"Exported {OUT_PATH} ({os.path.getsize(OUT_PATH)} bytes)")
+    print(f"Exported {out} ({os.path.getsize(out)} bytes)")
+
+
+def main():
+    build_variant("pig.glb", False)
+    build_variant("piglet.glb", True)
 
 
 if __name__ == "__main__":

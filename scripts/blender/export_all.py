@@ -9,6 +9,7 @@ import build_young
 import build_hen
 import build_rooster
 import build_pig
+import build_diorama
 import verify_glb
 
 
@@ -19,6 +20,7 @@ def main():
     build_hen.main()
     build_rooster.main()
     build_pig.main()
+    build_diorama.main()
     verify_glb.main()
 
 

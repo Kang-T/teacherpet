@@ -421,3 +421,49 @@ body.uiIdle #quest { opacity: .55; }
 /* 돼지 가족 (2편) */
 .pigCard { background: #FFF1EE; border-color: #E8A79C; }
 .pigCard .pigList { font-size: 13px; line-height: 1.7; margin: 4px 0; }
+
+/* v2 수업 집중 보호 배너 & 친환경 퇴비 텃밭 카드 */
+#classBanner {
+  position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+  z-index: 45; display: flex; align-items: center; gap: 10px;
+  max-width: min(640px, calc(100vw - 24px));
+  padding: 9px 14px; border-radius: 999px;
+  background: rgba(255, 250, 236, 0.96); color: #3D2B1F;
+  border: 2px solid #8D6E4C; box-shadow: 0 4px 12px rgba(43, 27, 14, 0.18);
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+}
+#classBanner.hidden { display: none; }
+#classBanner button { white-space: nowrap; flex-shrink: 0; }
+.gardenCard { border-color: #74A85B; background: #F7FBF1; }
+.gardenCard .head .name { color: #38662B; }
+
+/* v2.5 3구역 전환 탭 & 저사양 안내 바 */
+#zoneTabs {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 42; display: flex; align-items: center; gap: 6px;
+  padding: 5px; border-radius: 999px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 2px solid #8D6E4C; box-shadow: 0 3px 10px rgba(43, 27, 14, 0.16);
+}
+.zoneBtn {
+  position: relative; border: 0; background: transparent; color: #5C4330;
+  font-size: 13.5px; font-weight: 700; padding: 6px 14px; border-radius: 999px;
+  cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
+}
+.zoneBtn:hover { background: rgba(235, 214, 178, 0.55); }
+.zoneBtn.active { background: #6A9E52; color: #FFFFFF; box-shadow: 0 2px 5px rgba(50, 88, 34, 0.25); }
+.zoneBtn.hidden { display: none; }
+.zoneBtn .zdot {
+  position: absolute; top: 3px; right: 5px; width: 8px; height: 8px;
+  border-radius: 50%; background: #E55A4A; border: 1.5px solid #FFFDF5;
+}
+.zoneBtn .zdot.hidden { display: none; }
+#perfHint {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  z-index: 46; display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px;
+  background: rgba(255, 250, 236, 0.97); color: #3D2B1F;
+  border: 2px solid #C08B4C; box-shadow: 0 4px 14px rgba(43, 27, 14, 0.22);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+#perfHint.hidden { display: none; }
