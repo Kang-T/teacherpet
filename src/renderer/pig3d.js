@@ -17,10 +17,11 @@
     const roll = new THREE.Group(); roll.position.y = CY; group.add(roll);
     const body = new THREE.Group(); body.position.y = -CY; roll.add(body);
     const PINK = new THREE.Color(0xF6BFB8), BELLY = new THREE.Color(0xFBD9D3), MUD = new THREE.Color(0x8A6848);
-    const useGlb = !!(g.TP_MODELS && g.TP_MODELS.has('pig'));
+    const glbKey = (stage === 'piglet' && g.TP_MODELS && g.TP_MODELS.has('piglet')) ? 'piglet' : ((g.TP_MODELS && g.TP_MODELS.has('pig')) ? 'pig' : null);
+    const useGlb = !!glbKey;
     const skinMats = [];
     const regSkin = (m) => { if (!m.userData.base) m.userData.base = m.color.clone(); skinMats.push(m); return m; };
-    const glb = (name) => useGlb ? g.TP_MODELS.getPart('pig', name) : null;
+    const glb = (name) => useGlb ? g.TP_MODELS.getPart(glbKey, name) : null;
     const skin = (c) => regSkin(new THREE.MeshStandardMaterial({ color: c.clone(), roughness: 0.85 }));
     const hard = (c, r = 0.5) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
     const mesh = (geo, mat, x = 0, y = 0, z = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x * k, y * k, z * k); m.castShadow = true; parent.add(m); return m; };
@@ -42,11 +43,8 @@
     if (skullGlb) { regSkin(skullGlb.material); skullGlb.scale.setScalar(headK * k); head.add(skullGlb); }
     else { const skull = mesh(S(0.62 * headK), skin(PINK), 0, 0, 0, head); skull.scale.set(1, 0.95, 0.95); }
     // 코 — 납작한 원반 + 콧구멍 둘 (GLB는 콧구멍 포함 버텍스 컬러)
-    const snoutGlb = glb('pig_snout');
-    let snout;
-    if (snoutGlb) {
-      regSkin(snoutGlb.material); snoutGlb.position.set(0, -0.1 * headK * k, 0.62 * headK * k); snoutGlb.scale.setScalar(headK * k); head.add(snoutGlb); snout = snoutGlb;
-    } else {
+    let snout = skullGlb || null;
+    if (!skullGlb) {
       snout = mesh(new THREE.CylinderGeometry(0.3 * headK * k, 0.34 * headK * k, 0.28 * k, 20), skin(new THREE.Color(0xF19C98)), 0, -0.1 * headK, 0.62 * headK, head);
       snout.rotation.x = Math.PI / 2;
       for (const sx of [-1, 1]) mesh(new THREE.CylinderGeometry(0.055 * headK * k, 0.055 * headK * k, 0.05 * k, 10), hard(0x7A3E3A), sx * 0.11 * headK, -0.1 * headK, 0.77 * headK, head).rotation.x = Math.PI / 2;
@@ -59,10 +57,10 @@
       const e = eGlb || mesh(S(0.085 * headK, 12, 10), hard(0x1E1410, 0.3), sx * 0.27 * headK, 0.13 * headK, 0.5 * headK, head);
       if (eGlb) { e.position.set(sx * 0.27 * headK * k, 0.13 * headK * k, 0.5 * headK * k); e.scale.setScalar(headK * k); head.add(e); }
       eyes.push(e);
-      mesh(S(0.03 * headK, 6, 4), hard(0xFFFFFF, 0.2), sx * 0.27 * headK + 0.02 * k, 0.17 * headK, 0.57 * headK, head);
-      const chGlb = glb(`pig_cheek_${tag}`);
-      if (chGlb) { chGlb.position.set(sx * 0.4 * headK * k, -0.08 * headK * k, 0.42 * headK * k); chGlb.scale.setScalar(headK * k); head.add(chGlb); }
-      else { const ch = mesh(S(0.1 * headK, 10, 8), hard(0xF58FA0, 0.9), sx * 0.4 * headK, -0.08 * headK, 0.42 * headK, head); ch.scale.set(1, 0.6, 0.4); }
+      if (!useGlb) {
+        mesh(S(0.03 * headK, 6, 4), hard(0xFFFFFF, 0.2), sx * 0.27 * headK + 0.02 * k, 0.17 * headK, 0.57 * headK, head);
+        const ch = mesh(S(0.1 * headK, 10, 8), hard(0xF58FA0, 0.9), sx * 0.4 * headK, -0.08 * headK, 0.42 * headK, head); ch.scale.set(1, 0.6, 0.4);
+      }
     }
     // 귀 — 앞으로 접힌 세모 귀
     const ears = [];
@@ -95,7 +93,7 @@
     if (tailGlb) { regSkin(tailGlb.material); tailGlb.scale.setScalar(k); tail.add(tailGlb); }
     else { const curl = mesh(new THREE.TorusGeometry(0.13 * k, 0.045 * k, 8, 16, Math.PI * 1.6), skin(PINK), 0, 0, 0, tail); curl.rotation.y = Math.PI / 2; }
     // 새끼 돼지는 어미에게 없는 작은 점무늬를 하나 준다 — 여럿이 있어도 구분되게
-    if (stage !== 'sow' && opts.spot) {
+    if (!useGlb && stage !== 'sow' && opts.spot) {
       const sp = mesh(S(0.32, 12, 10), skin(new THREE.Color(opts.spot)), 0.45, 1.35, -0.2); sp.scale.set(0.35, 0.7, 0.8);
     }
 

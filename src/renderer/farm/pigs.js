@@ -383,11 +383,12 @@
         rt.m.holder.rotation.y = rt.heading;
         rt.m.model.update(dt, { anim: ({ pile: 'sleep', toilet: 'idle', seek: 'sniff', dig: 'root', held: 'happy' })[rt.anim] || rt.anim, moving, speed: rt.anim === 'zoom' ? 1.8 : 1, mud: d.mud, jumpY: rt.y });
         const top = world.project(rt.x, rt.m.model.height + 0.3 + rt.y, rt.z);
-        const showI = rt.icon && now() < rt.iconUntil;
+        const inPigZone = !world.zone || world.zone === 'pig';
+        const showI = inPigZone && rt.icon && now() < rt.iconUntil;
         if (showI) { if (!rt.iconEl) { rt.iconEl = document.createElement('div'); rt.iconEl.className = 'icon'; ctx.overlay.appendChild(rt.iconEl); } rt.iconEl.textContent = rt.icon; rt.iconEl.style.left = top.x + 'px'; rt.iconEl.style.top = top.y + 'px'; rt.iconEl.style.display = ''; }
         else if (rt.iconEl) rt.iconEl.style.display = 'none';
-        if ((rt.anim === 'sleep' || rt.anim === 'pile') && ctx.sleeping() && !showI) showIcon(rt, '💤', 3000);
-        const tag = ctx.hoverPig() === d.id;
+        if (inPigZone && (rt.anim === 'sleep' || rt.anim === 'pile') && ctx.sleeping() && !showI) showIcon(rt, '💤', 3000);
+        const tag = inPigZone && ctx.hoverPig() === d.id;
         if (tag) { if (!rt.tagEl) { rt.tagEl = document.createElement('div'); rt.tagEl.className = 'tag'; ctx.overlay.appendChild(rt.tagEl); } rt.tagEl.textContent = `${d.name} · ${KO[d.stage]}${d.pregnant ? ' · 새끼 밴 어미' : ''}`; rt.tagEl.style.left = top.x + 'px'; rt.tagEl.style.top = (top.y - (showI ? 30 : 0)) + 'px'; rt.tagEl.style.display = ''; }
         else if (rt.tagEl) rt.tagEl.style.display = 'none';
       }

@@ -4,7 +4,7 @@
 (() => {
   const api = window.teacherpet;
   const THREE = window.THREE;
-  const { util: U, config: C, state: ST, mind: MIND, actions: ACT, entities: ENT, hygiene: HYG, health: HLT, school: SCH, granny: GR, journal: JR, farmcode: FC, qr: QR, weather: WX, shop: SHOP } = window.TP;
+  const { util: U, config: C, state: ST, mind: MIND, actions: ACT, entities: ENT, hygiene: HYG, health: HLT, school: SCH, granny: GR, journal: JR, farmcode: FC, qr: QR, weather: WX, shop: SHOP, classroom: CLS, garden: GDN } = window.TP;
   const { $, $$, now, today, rand, pick, clamp, uid, esc } = U;
   const { RULE, STAGE_KO, STAGE_ORDER, SPEED, NAMES, PROP_NAMES, PROP_KO } = C;
   const { trait, moodOf, rank, TRAIT_DESC } = MIND;
@@ -135,8 +135,12 @@
       waterer: { x: bx(4.8), z: bz(0.60) },
       wormbucket: { x: bx(19.0), z: bz(0.86) },
       dustpit: { x: bx(22.6), z: bz(0.30) },
-      // 돼지우리 (2편) — 모래밭 앞쪽 구석. 먹는 곳과 뒹구는 곳, 그 너머 구석이 돼지 화장실
-      trough: { x: bx(19.6), z: bz(0.62) }, wallow: { x: bx(23.2), z: bz(0.66) },
+      // 돼지 우리 전용 구역 (v2.5 Zone 2) — 넓고 여유로운 중앙 배치
+      pigsty: { x: bx(13.0), z: bz(0.32) },
+      trough: { x: bx(8.6), z: bz(0.64) },
+      wallow: { x: bx(17.6), z: bz(0.66) },
+      // 친환경 퇴비 텃밭 전용 구역 (v2.5 Zone 3) — 정원 중앙 배치
+      garden: { x: bx(12.8), z: bz(0.48) },
     };
     const pos = (state.farm && state.farm.placements) || {}, hid = state.settings.propHidden || {};
     const out = { flip: !left };
@@ -144,17 +148,18 @@
       const u = pos[k];
       out[k] = (u && typeof u.x === 'number') ? { x: clamp(u.x, world.xMin + 1, world.xMax - 1), z: clampZ(u.z) } : def[k];
       out[k].visible = !hid[k];
-      if ((k === 'trough' || k === 'wallow') && !(state.pigs && state.pigs.on)) out[k].visible = false;
+      if ((k === 'trough' || k === 'wallow' || k === 'pigsty') && !(state.pigs && state.pigs.on)) out[k].visible = false;
     }
     return (homeCache = out);
   }
-  const propVisible = (k) => !(state.settings.propHidden || {})[k] && ((k !== 'trough' && k !== 'wallow') || !!(state.pigs && state.pigs.on));
+  const propVisible = (k) => !(state.settings.propHidden || {})[k] && ((k !== 'trough' && k !== 'wallow' && k !== 'pigsty') || !!(state.pigs && state.pigs.on));
   // 소품의 '단단한 속' — 닭이 밀려나는 반지름 (0 이면 막지 않는다).
   // 먹고 마시려면 붙어서야 하므로 실제로 쓰는 자리보다 작게 잡는다.
   // 둥지(품는다)·모래밭(들어가 목욕한다)·횟대(올라탄다)는 닭이 겹쳐야 하는 물건이라 0 이다.
   const PROP_SOLID = {
     coop: 1.65, nest: 0, feeder: 0.6, feeder2: 0.6, waterer: 0.6,
     basket: 0.5, wormbucket: 0.45, lamp: 0.2, dustpit: 0, perch: 0, trough: 1.1, wallow: 0,
+    pigsty: 0, garden: 1.5,
   };
   // 마당 장식의 몸통 — [반지름, 가로 반길이]. 가로 반길이가 있으면 원이 아니라 막대(울타리·벤치)로 막는다.
   // 0 이면 막지 않는다: 징검돌(밟고 지나간다), 그네·파라솔(밑으로 지나간다 — 기둥만 막는다).
@@ -686,7 +691,57 @@
   HYG.init(world, () => ({ min: world.xMin + XMARGIN, max: world.xMax - XMARGIN }));
   // 모이통 둘·물통·바구니의 겉모습을 한 번에 맞춘다 (호출부가 흩어져 있어 한 곳으로 모았다)
   const syncSupplies = () => world.setSupplies(state.feed, state.water, state.basket, state.feed2);
-  function layoutHome() { homeCache = null; world.setProps(home()); world.setLamp(propVisible('lamp') ? (state.lampPower ?? 0) : 0); syncSupplies(); world.setWormCount(state.worms); }
+  function syncGarden() {
+    if (!GDN) return;
+    const gd = GDN.ensure(state);
+    if (world.setGarden) world.setGarden(gd.stage, gd.compost);
+    renderGarden();
+  }
+  let currentZone = 'coop';
+  function syncZoneTabs() {
+    const pOn = !!(state.pigs && state.pigs.on);
+    const tabs = $$('#zoneTabs .zoneBtn');
+    tabs.forEach((btn) => {
+      const z = btn.dataset.zone;
+      if (z === 'pig') btn.classList.toggle('hidden', !pOn);
+      btn.classList.toggle('active', z === currentZone);
+    });
+    if (!pOn && currentZone === 'pig') setZone('coop');
+  }
+  function setZone(z) {
+    const pOn = !!(state.pigs && state.pigs.on);
+    const next = (z === 'pig' && pOn) ? 'pig' : (z === 'garden' ? 'garden' : 'coop');
+    currentZone = next;
+    if (world.setZone) world.setZone(next);
+    syncZoneTabs();
+    tickZzz();
+    updateZoneDots();
+    return next;
+  }
+  function zoneDots() {
+    const pOn = !!(state.pigs && state.pigs.on);
+    const coopNeed = (state.feed < 35 || state.water < 35 || (HYG && HYG.count && HYG.count() > 0));
+    const pigNeed = pOn && pigSys && pigSys.summary && (() => {
+      const sm = pigSys.summary();
+      return sm.on && (sm.trough < 35 || sm.list.some((q) => !q.caredToday));
+    })();
+    const gardenNeed = !!(GDN && (() => {
+      const gm = GDN.summary(state, today());
+      return gm.canTend || gm.canHarvest;
+    })());
+    return { coop: !!coopNeed, pig: !!pigNeed, garden: !!gardenNeed };
+  }
+  function updateZoneDots() {
+    const dots = zoneDots();
+    $$('#zoneTabs .zoneBtn').forEach((btn) => {
+      const z = btn.dataset.zone;
+      const d = btn.querySelector('.zdot');
+      if (d) d.classList.toggle('hidden', z === currentZone || !dots[z]);
+    });
+  }
+  $$('#zoneTabs .zoneBtn').forEach((btn) => btn.addEventListener('click', () => setZone(btn.dataset.zone)));
+  setInterval(updateZoneDots, 2000);
+  function layoutHome() { homeCache = null; world.setProps(home()); world.setLamp(propVisible('lamp') ? (state.lampPower ?? 0) : 0); syncSupplies(); world.setWormCount(state.worms); if (GDN && world.setGarden) { const gd = GDN.ensure(state); world.setGarden(gd.stage, gd.compost); } syncZoneTabs(); }
   const toWorldX = (frac) => world.xMin + XMARGIN + frac * (world.xMax - world.xMin - XMARGIN * 2);
   const toFrac = (x) => clamp((x - world.xMin - XMARGIN) / (world.xMax - world.xMin - XMARGIN * 2), 0, 1);
 
@@ -809,6 +864,7 @@
     return { x: clamp(g.x, world.xMin + 0.8, world.xMax - 0.8), z: clampZ(g.z) };
   }
   function spawnWorm(px, py) {
+    if (classLocked()) { toast('📚 수업 시간에는 벌레 주기를 쉬고 있어요. 쉬는 시간에 다시 해 봐요!', false, 4000); return false; }
     if (state.worms <= 0) { toast(digToday().found < DIG_MAX ? '🪱 벌레통이 비었어요. 마당 빈 땅을 꾹 누르고 있으면 흙 속 지렁이를 찾을 수 있어요' : '🪱 벌레통이 비었어요. 내일 아침에 3마리가 또 와요', false, 6000); return false; }
     if (worm) return false;
     const sp = wormSpot(px, py);
@@ -2249,7 +2305,7 @@
       b.box = m.holder.visible ? { top: top.y, x: top.x } : null;
       if (sleepingNow && b.anim === 'sleep' && !(b.icon && now() < b.iconUntil)) showIcon(b, '💤', 3000);
       const showIconNow = b.icon && now() < b.iconUntil && m.holder.visible;
-      if (showIconNow) { if (!b.iconEl) { b.iconEl = document.createElement('div'); b.iconEl.className = 'icon'; overlay.appendChild(b.iconEl); } b.iconEl.textContent = b.icon; b.iconEl.style.left = top.x + 'px'; b.iconEl.style.top = (top.y - 4 + Math.sin(t * 4) * 2) + 'px'; b.iconEl.style.display = ''; }
+      if (showIconNow) { if (!b.iconEl) { b.iconEl = document.createElement('div'); b.iconEl.className = 'icon'; overlay.appendChild(b.iconEl); } b.iconEl.textContent = b.icon; b.iconEl.style.left = top.x + 'px'; b.iconEl.style.top = (top.y - 4 + Math.sin(t * 4) * 2) + 'px'; if (currentZone !== 'coop') { b.iconEl.style.display = 'none'; } else b.iconEl.style.display = ''; }
       else if (b.iconEl) b.iconEl.style.display = 'none';
       const showTag = m.holder.visible && (hoverId === b.d.id || (selectedId === b.d.id && !panel.classList.contains('hidden')));
       if (showTag) { if (!b.tagEl) { b.tagEl = document.createElement('div'); b.tagEl.className = 'tag'; overlay.appendChild(b.tagEl); } b.tagEl.textContent = `${b.d.name} · ${STAGE_KO[b.d.stage]}${sexMark(b.d)}${b.visitor ? ' · 놀러 옴' : ''}`; b.tagEl.style.left = top.x + 'px'; b.tagEl.style.top = (top.y - (showIconNow ? 34 : 4)) + 'px'; b.tagEl.style.display = ''; }
@@ -2315,6 +2371,21 @@
     state.settings.mode2d = true; markDirty(); applyPerfMode();
     toast('🖼️ 그래픽 호환을 위해 2D 모드로 전환했어요', true, 7000);
   };
+  let perfHintDismissed = false;
+  if ($('#btnPerfLow')) $('#btnPerfLow').addEventListener('click', () => {
+    state.settings.lowPower = true; markDirty(); applyPerfMode(); renderSettings();
+    const ph = $('#perfHint'); if (ph) ph.classList.add('hidden');
+    toast('⚡ 저사양 모드로 바꿨어요', false, 3500);
+  });
+  if ($('#btnPerf2d')) $('#btnPerf2d').addEventListener('click', () => {
+    state.settings.mode2d = true; markDirty(); applyPerfMode(); renderSettings();
+    const ph = $('#perfHint'); if (ph) ph.classList.add('hidden');
+    toast('🖼️ 2D 호환 모드로 바꿨어요', false, 3500);
+  });
+  if ($('#btnPerfClose')) $('#btnPerfClose').addEventListener('click', () => {
+    perfHintDismissed = true;
+    const ph = $('#perfHint'); if (ph) ph.classList.add('hidden');
+  });
   function loop(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
     if (document.hidden) { requestAnimationFrame(loop); return; }
@@ -2328,12 +2399,11 @@
       acc = 0;
       fpsFrames++;
       const elapsed = t - fpsWinStart;
-      if (elapsed >= 5000) {
+      if (elapsed >= 3000) {
         const avgFps = fpsFrames * 1000 / elapsed;
         fpsWinStart = t; fpsFrames = 0;
-        if (!navigator.webdriver && !idle && visible && !state.settings.lowPower && !state.settings.mode2d && avgFps < 18) {
-          state.settings.lowPower = true; markDirty(); applyPerfMode();
-          toast('⚡ 화면이 느려 저사양 모드로 전환했어요', true, 7000);
+        if (!navigator.webdriver && !idle && world.renderMode === '3d' && !state.settings.lowPower && !state.settings.mode2d && !perfHintDismissed && avgFps < 20) {
+          const ph = $('#perfHint'); if (ph) ph.classList.remove('hidden');
         }
       }
     }
@@ -2350,6 +2420,7 @@
     world.puff(p.x, p.z, 5, 0.3, 0xBFAE8C);
     ENT.remove(p);
     state.ammonia = Math.max(0, (state.ammonia || 0) - 1.2);
+    if (GDN) { GDN.addCompost(state, 1); syncGarden(); }
     sweepSound(); markDirty(); renderCoop();
     return true;
   }
@@ -2360,11 +2431,28 @@
     if (name === 'waterer') return `💧 물통 ${Math.round(state.water)}% — 클릭하면 채우기`;
     if (name === 'basket') return state.basket ? `🧺 달걀 ${state.basket}개 — 클릭하면 팔아요 (🪙 ${state.basket * EGG_PRICE})` : '🧺 달걀 바구니 — 아직 비었어요';
     if (name === 'wormbucket') return `🪱 벌레 ${state.worms}마리 — 잡아서 끌어다 놓기`;
+    if (name === 'garden' && GDN) {
+      const gm = GDN.summary(state, today());
+      return `🌱 퇴비 텃밭 (${gm.stageKo}) · 퇴비 ${gm.compost}개 · 채소 ${gm.veggies}개`;
+    }
     if (name === 'coop' && birds.some((b) => b.d.stage === 'chick' && !b.visitor)) return '🏠 닭장 — 병아리는 아직 어려서 보온등 밑에서 자요. 어린닭이 되면 닭장에 들어가요';
     return PROP_KO[name] || name;
   }
   function propClick(name) {
     home();
+    if (name !== 'coop' && classLocked()) {
+      const st = classStatus();
+      toast(`📚 지금은 수업 시간이에요. 동물들도 쉬고 있어요 (${st.nextBreak || '쉬는 시간'}에 만나요)`, false, 4000);
+      return;
+    }
+    if (name === 'garden') {
+      const gm = GDN.summary(state, today());
+      const res = gm.canHarvest ? GDN.harvest(state) : GDN.tend(state, today());
+      if (res.ok) { markDirty(); syncGarden(); renderCoop(); }
+      toast(res.msg, false, 4500);
+      return;
+    }
+    if (name === 'pigsty') { toast('🐷 돼지들은 잠자리와 화장실을 따로 구분하는 깔끔한 친구예요!', false, 4500); return; }
     if (name === 'trough') { pigSys.fillTrough(); return; }
     if (name === 'wallow') { pigSys.waterWallow(); return; }
     if (name === 'feeder' || name === 'feeder2') { fillFeeder(name); }
@@ -2395,6 +2483,7 @@
   // 문지르기(쓰다듬기): 버튼을 누르지 않고 닭 위에서 마우스를 왔다갔다 하면 발동
   const rub = { id: null, lastX: 0, sign: 0, rev: 0, dist: 0, lastT: 0, active: false, tickT: 0 };
   function rubTick(b, x) {
+    if (classLocked()) return;
     const t = now();
     if (rub.id !== b.d.id || t - rub.lastT > 900) { Object.assign(rub, { id: b.d.id, lastX: x, sign: 0, rev: 0, dist: 0, active: false }); }
     const dx = x - rub.lastX; rub.lastX = x; rub.lastT = t;
@@ -3014,8 +3103,34 @@
   }
   const affSay = (v) => (v >= 70 ? '❤️ 나를 좋아해요' : v < 30 ? '😒 아직 서먹해요' : '🙂 조금씩 친해지는 중');
 
+  let calmRestToastedDay = '';
+  function renderGarden() {
+    if (!GDN) return;
+    const gm = GDN.summary(state, today());
+    const stEl = $('#gardenStage'), cpEl = $('#gardenCompost'), vgEl = $('#gardenVeggies');
+    if (stEl) stEl.textContent = gm.stageKo;
+    if (cpEl) cpEl.textContent = `${gm.compost}개`;
+    if (vgEl) vgEl.textContent = `${gm.veggies}개`;
+    const bt = $('#btnGardenTend'), bh = $('#btnGardenHarvest'), bf = $('#btnGardenFeed');
+    if (bt) bt.disabled = !gm.canTend;
+    if (bh) bh.disabled = !gm.canHarvest;
+    if (bf) bf.disabled = !gm.canFeed;
+  }
+  function feedVeggieTreat() {
+    const res = GDN.feedVeggie(state, today());
+    if (!res.ok) { toast(res.msg, false, 4000); return; }
+    for (const b of birds) {
+      if (b.visitor || b.d.stage === 'egg') continue;
+      b.d.happy = clamp((b.d.happy || 50) + 12, 0, 100);
+      b.d.health = clamp((b.d.health || 80) + 8, 0, 100);
+      b.d.aff = clamp((b.d.aff || 0) + 4, 0, 100);
+      showIcon(b, '🥬', 1200);
+    }
+    markDirty(); syncGarden(); renderCoop(); toast(res.msg, false, 4500);
+  }
   function renderCoop() {
     if (panel.classList.contains('hidden')) return;
+    renderGarden();
     renderPigs();
     $('#feedSay').textContent = propVisible('feeder2')
       ? `빨강 ${levelSay(state.feed, ['텅 빔', '거의 없음', '조금', '넉넉'])} · 파랑 ${levelSay(state.feed2 ?? 0, ['텅 빔', '거의 없음', '조금', '넉넉'])}`
@@ -3099,7 +3214,12 @@
       box.appendChild(card);
     }
     const hens = birds.filter((b) => b.d.stage === 'hen').length;
-    $('#coopHint').textContent = birds.length >= RULE.maxFlock ? '닭장이 꽉 찼어요 (6마리). 새 알은 바구니로 가요.' : hens && !hasRooster() ? '수탉이 없어서 지금 낳는 알은 부화하지 않아요. 친구에게 씨알 코드를 받아 보세요.' : '';
+    const calmDone = state.settings.calmRest !== false && allCaredToday();
+    if (calmDone && calmRestToastedDay !== today()) {
+      calmRestToastedDay = today();
+      toast('🌙 오늘 돌봄을 모두 마쳤어요 · 동물들이 편안히 쉬고 있어요', false, 5000);
+    }
+    $('#coopHint').textContent = calmDone ? '🌙 오늘 돌봄을 모두 마쳤어요 · 동물들이 편안히 쉬고 있어요.' : birds.length >= RULE.maxFlock ? '닭장이 꽉 찼어요 (6마리). 새 알은 바구니로 가요.' : hens && !hasRooster() ? '수탉이 없어서 지금 낳는 알은 부화하지 않아요. 친구에게 씨알 코드를 받아 보세요.' : '';
   }
   // 메뉴 버튼은 두 통을 한 번에 (마당에서 통을 직접 누르면 그 통만)
   $('#btnFeed').addEventListener('click', () => { const a = fillFeeder('feeder'); const b2 = propVisible('feeder2') ? fillFeeder('feeder2') : false; if (!a && !b2) return; });
@@ -3228,9 +3348,22 @@
   let toy = null;
   function toyOn() { return !!toy; }
   const toyFans = () => birds.filter((b) => eligible(b) && (b.d.stage === 'chick' || b.d.stage === 'young' || trait(b).playful >= 1.2) && !b.d.brooding && !b.hovering);
+  function dailyPlayState() {
+    const d = today();
+    if (!state.dailyPlay || state.dailyPlay.day !== d) state.dailyPlay = { day: d, count: 0 };
+    return state.dailyPlay;
+  }
   function toyStart() {
+    if (classLocked()) { toast('📚 수업 시간에는 놀이를 쉬고 있어요. 쉬는 시간에 함께 놀아요!', false, 4500); return false; }
+    const dp = dailyPlayState();
+    const cap = RULE.maxPlayPerDay || 3;
+    if (dp.count >= cap) {
+      toast(`🌙 오늘 놀이 ${cap}번을 다 했어요. 동물들도 쉬게 해 줘요! (내일 다시 놀아요)`, false, 5000);
+      return false;
+    }
     const fans = toyFans().filter((b) => now() > (b.toyTiredUntil || 0));
     if (!fans.length) { toast(toyFans().length ? '😪 닭들이 아직 지쳐 있어요. 조금 쉬게 해 주세요' : '🪶 깃털을 쫓을 병아리나 어린닭이 없어요', false, 5000); return false; }
+    dp.count += 1; markDirty();
     toy = { at: now(), moved: now() };
     closePanel(); setCur(curKind === 'feather' ? 'open' : curKind, true);
     toast('🪶 깃털을 살살 움직여 보세요. 병아리들이 쫓아와요 (다시 누르면 그만)', false, 6000);
@@ -3274,19 +3407,60 @@
   // 켜고 몇 분 뒤에 재우는 제한은 두지 않는다 — 수업에서 오래 쓸 수도 있다. 기존 행동은 그대로다.
   let IDLE_SLEEP = 10 * 60000;
   let lastInput = now(), sleepingNow = false, lastMoveMark = 0;
+  let classObserveTemp = false;
+  function classStatus() {
+    if (!CLS) return { enabled: false, locked: false, observed: false, period: 0, nextBreak: null };
+    return CLS.status(new Date(), {
+      enabled: !!(state.settings && state.settings.classLock),
+      schedule: state.settings && state.settings.classSchedule,
+      observeOverride: classObserveTemp,
+    });
+  }
+  function classLocked() { return classStatus().locked; }
+  function updateClassBanner() {
+    const bn = $('#classBanner'), tx = $('#classBannerText');
+    if (!bn) return;
+    const st = classStatus();
+    bn.classList.toggle('hidden', !st.locked);
+    if (st.locked && tx) {
+      tx.textContent = `📚 수업 시간이에요(${st.period}교시) · 동물들도 쉬고 있어요 · 다음 쉬는 시간 ${st.nextBreak || ''}`;
+    }
+  }
   function activity(e) {
     if (e && e.type === 'mousemove') { if (now() - lastMoveMark < 1000) return; lastMoveMark = now(); }   // 움직임은 1초에 한 번만 센다
     lastInput = now();
-    if (sleepingNow) wakeAll();
+    if (sleepingNow && !classLocked()) wakeAll();
   }
   for (const ev of ['pointerdown', 'mousedown', 'mousemove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, activity, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) activity(); });
-  function resting() { return now() - lastInput > IDLE_SLEEP; }
+  function resting() { return classLocked() || (now() - lastInput > IDLE_SLEEP); }
   function tickRest() {
-    if (!resting() || sleepingNow) return;
-    sleepingNow = true;
-    for (const b of birds) if (eligible(b) && b.anim !== 'chase') decide(b);
-    pigSys.decide();
+    updateClassBanner();
+    const shouldRest = resting();
+    if (shouldRest && !sleepingNow) {
+      sleepingNow = true;
+      const hm = home();
+      const locked = classLocked();
+      for (const b of birds) if (eligible(b) && b.anim !== 'chase') {
+        if (locked && b.d.stage !== 'egg') { b.targetX = null; setAnim(b, 'sleep', 30); }
+        else decide(b);
+      }
+      if (locked && pigSys && pigSys.list && hm.pigsty) {
+        const pl = pigSys.list();
+        pl.forEach((rt, idx) => {
+          rt.tx = null;
+          rt.x = hm.pigsty.x + (idx % 3 - 1) * 1.15;
+          rt.z = hm.pigsty.z - 1.55 + Math.floor(idx / 3) * 0.55;
+          rt.anim = 'sleep';
+          rt.animUntil = now() + 3600000;
+          if (rt.m && rt.m.holder) { rt.m.holder.position.set(rt.x, 0, rt.z); rt.m.holder.rotation.y = 0.2; }
+        });
+      } else {
+        pigSys.decide();
+      }
+    } else if (!shouldRest && sleepingNow) {
+      wakeAll();
+    }
   }
   function wakeAll() {
     sleepingNow = false;
@@ -3301,13 +3475,24 @@
   setInterval(tickRest, 5000);
   // 닭장 위 💤 — 닭이 닭장에서 자고 있을 때
   const coopZzz = document.createElement('div'); coopZzz.className = 'icon coopZzz'; coopZzz.textContent = '💤'; coopZzz.style.display = 'none'; overlay.appendChild(coopZzz);
+  const pigZzz = document.createElement('div'); pigZzz.className = 'icon coopZzz'; pigZzz.textContent = '💤'; pigZzz.style.display = 'none'; overlay.appendChild(pigZzz);
   function tickZzz() {
     const hm = home();
-    const inside = propVisible('coop') && birds.some((b) => b.inCoop && b.d.stage !== 'egg') && (sleepingNow || birds.some((b) => b.inCoop && b.anim === 'sleep'));
-    if (!inside) { coopZzz.style.display = 'none'; return; }
-    const p = world.project(hm.coop.x, 3.4, hm.coop.z);
-    if (!p) { coopZzz.style.display = 'none'; return; }
-    coopZzz.style.display = ''; coopZzz.style.left = p.x + 'px'; coopZzz.style.top = (p.y + Math.sin(now() / 500) * 3) + 'px';
+    const locked = classLocked();
+    const inside = currentZone === 'coop' && propVisible('coop') && (locked || (birds.some((b) => b.inCoop && b.d.stage !== 'egg') && (sleepingNow || birds.some((b) => b.inCoop && b.anim === 'sleep'))));
+    if (!inside) { coopZzz.style.display = 'none'; }
+    else {
+      const p = world.project(hm.coop.x, 3.4, hm.coop.z);
+      if (!p) coopZzz.style.display = 'none';
+      else { coopZzz.style.display = ''; coopZzz.style.left = p.x + 'px'; coopZzz.style.top = (p.y + Math.sin(now() / 500) * 3) + 'px'; }
+    }
+    if (currentZone === 'pig' && locked && propVisible('pigsty') && hm.pigsty) {
+      const pp = world.project(hm.pigsty.x, 3.2, hm.pigsty.z - 1.6);
+      if (!pp) pigZzz.style.display = 'none';
+      else { pigZzz.style.display = ''; pigZzz.style.left = pp.x + 'px'; pigZzz.style.top = (pp.y + Math.cos(now() / 520) * 3) + 'px'; }
+    } else {
+      pigZzz.style.display = 'none';
+    }
   }
   // ── 모이통·물통이 보온등에서 너무 멀 때 ──
   // 아이가 통을 멀리 옮겨 두면 병아리가 추워서 먹으러 가기 힘들어한다. 아이는 그걸 모르고 '버그인가' 하게 된다.
@@ -3377,9 +3562,97 @@
     keepOut: pushOutPig,
     cared: () => { if (payAllowanceRef) payAllowanceRef(); },
   });
-  $('#pigOn').addEventListener('change', (e) => { pigSys.enable(e.target.checked); renderSettings(); });
+  $('#pigOn').addEventListener('change', (e) => { pigSys.enable(e.target.checked); layoutHome(); renderSettings(); });
+  if ($('#btnGardenTend')) $('#btnGardenTend').addEventListener('click', () => {
+    const res = GDN.tend(state, today());
+    if (res.ok) { markDirty(); syncGarden(); renderCoop(); }
+    toast(res.msg, false, 4500);
+  });
+  if ($('#btnGardenHarvest')) $('#btnGardenHarvest').addEventListener('click', () => {
+    const res = GDN.harvest(state);
+    if (res.ok) { markDirty(); syncGarden(); renderCoop(); }
+    toast(res.msg, false, 4500);
+  });
+  if ($('#btnGardenFeed')) $('#btnGardenFeed').addEventListener('click', feedVeggieTreat);
   if ($('#lowPowerOn')) $('#lowPowerOn').addEventListener('change', (e) => { state.settings.lowPower = e.target.checked; markDirty(); applyPerfMode(); renderSettings(); });
   if ($('#mode2dOn')) $('#mode2dOn').addEventListener('change', (e) => { state.settings.mode2d = e.target.checked; markDirty(); applyPerfMode(); renderSettings(); });
+  if ($('#classLockOn')) $('#classLockOn').addEventListener('change', (e) => {
+    const next = e.target.checked;
+    const hash = state.settings.teacherPinHash || '';
+    if (!next && hash) {
+      askText('수업 자동 낮잠을 끄려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+        if (!v || !CLS.verifyPin(v.trim(), hash)) {
+          e.target.checked = true;
+          toast(v ? 'PIN 번호가 맞지 않아요' : '취소했어요', true, 3500);
+          return;
+        }
+        state.settings.classLock = false; classObserveTemp = false;
+        markDirty(); tickRest(); renderSettings();
+        toast('수업 시간 자동 낮잠을 껐어요', false, 4000);
+      });
+      return;
+    }
+    state.settings.classLock = next;
+    if (!next) classObserveTemp = false;
+    markDirty(); tickRest(); renderSettings();
+    toast(next ? '📚 수업 시간 자동 낮잠을 켰어요' : '수업 시간 자동 낮잠을 껐어요', false, 4000);
+  });
+  if ($('#calmRestOn')) $('#calmRestOn').addEventListener('change', (e) => {
+    state.settings.calmRest = e.target.checked;
+    markDirty(); renderCoop(); renderSettings();
+  });
+  if ($('#btnSetPin')) $('#btnSetPin').addEventListener('click', () => {
+    askText('교사 관찰 열기용 4자리 숫자 PIN을 입력하세요\n(비우면 해제됩니다)', '').then((v) => {
+      if (v === null) return;
+      const clean = v.trim();
+      if (!clean) { state.settings.teacherPinHash = ''; markDirty(); toast('교사 PIN을 해제했어요'); return; }
+      const h = CLS.hashPin(clean);
+      if (!h) { toast('숫자 4자리로 입력해 주세요 (예: 1234)', true, 4000); return; }
+      state.settings.teacherPinHash = h; markDirty();
+      toast('🔐 교사 PIN을 이 기기에 저장했어요', false, 4000);
+    });
+  });
+  if ($('#btnClassObserve')) $('#btnClassObserve').addEventListener('click', () => {
+    const hash = state.settings.teacherPinHash || '';
+    if (!hash) {
+      askText('아직 교사 PIN이 없어요. 관찰 모드를 열 4자리 숫자 PIN을 새로 정해 주세요', '').then((v) => {
+        if (!v) return;
+        const h = CLS.hashPin(v.trim());
+        if (!h) { toast('숫자 4자리로 입력해 주세요', true, 4000); return; }
+        state.settings.teacherPinHash = h; classObserveTemp = true; markDirty(); tickRest();
+        toast('🔓 선생님 관찰 모드로 잠깐 열었어요', false, 4500);
+      });
+      return;
+    }
+    askText('수업 중 관찰 모드를 열려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+      if (!v) return;
+      if (CLS.verifyPin(v.trim(), hash)) {
+        classObserveTemp = true; tickRest();
+        toast('🔓 선생님 관찰 모드로 잠깐 열었어요', false, 4500);
+      } else {
+        toast('PIN 번호가 맞지 않아요', true, 3500);
+      }
+    });
+  });
+  if ($('#btnClassLink')) $('#btnClassLink').addEventListener('click', () => {
+    const url = CLS.buildShareUrl(location.href, {
+      fast: !!state.settings.fast,
+      pig: pigSys.on(),
+      classMode: state.settings.classLock ? 'elem' : '',
+      low: !!state.settings.lowPower,
+    });
+    const box = $('#classShareBox'), inp = $('#classShareUrl'), qrw = $('#classQrWrap');
+    if (box) box.classList.remove('hidden');
+    if (inp) inp.value = url;
+    if (qrw && QR && QR.svg) qrw.innerHTML = QR.svg(url, 156);
+    toast('🔗 수업용 배포 링크와 QR 코드를 만들었어요', false, 4000);
+  });
+  if ($('#btnCopyClassUrl')) $('#btnCopyClassUrl').addEventListener('click', () => {
+    const inp = $('#classShareUrl'); if (!inp || !inp.value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(inp.value).then(() => toast('주소를 복사했어요!')).catch(() => toast('주소 칸을 선택해 복사해 주세요'));
+    } else { inp.select(); toast('주소 칸을 선택했어요 (Ctrl+C)'); }
+  });
   // 닭장 메뉴의 돼지 가족 칸
   function renderPigs() {
     const box = $('#pigBox'); if (!box) return;
@@ -3408,6 +3681,7 @@
   let hidePick = 0;
   function startHidePick() {
     closePanel();
+    if (pigSys && pigSys.on && pigSys.on()) setZone('pig');
     hidePick = now() + 20000;
     toast('🥔 마당의 빈 땅을 누르면 거기에 고구마를 묻어요 (돼지에게서 멀수록 찾기 어려워요)', true, 6000);
   }
@@ -3492,6 +3766,8 @@
     $('#pigOn').checked = pigSys.on();
     if ($('#lowPowerOn')) $('#lowPowerOn').checked = !!state.settings.lowPower;
     if ($('#mode2dOn')) $('#mode2dOn').checked = !!state.settings.mode2d;
+    if ($('#classLockOn')) $('#classLockOn').checked = !!state.settings.classLock;
+    if ($('#calmRestOn')) $('#calmRestOn').checked = state.settings.calmRest !== false;
     const cal = !!state.settings.useCalendar;
     $('#useCalendar').checked = cal;
     $('#pauseWeekends').checked = state.settings.pauseWeekends !== false;
@@ -3872,7 +4148,17 @@
       else if (qs.get('low') === '0') state.settings.lowPower = false;
       if (qs.get('2d') === '1') state.settings.mode2d = true;
       else if (qs.get('2d') === '0') state.settings.mode2d = false;
+      if (CLS) {
+        const cp = CLS.parseClassParam(location.search);
+        if (cp.hasClass) {
+          state.settings.classLock = Array.isArray(cp.schedule) && cp.schedule.length > 0;
+          state.settings.classSchedule = state.settings.classLock ? cp.schedule : null;
+          markDirty();
+        }
+        if (cp.observe) classObserveTemp = true;
+      }
     } catch (e) {}
+    if (GDN) GDN.ensure(state);
     applyPerfMode();
     // 자리 비운 시간만큼 배고픔·목마름 (시간당 4, 최대 40)
     // 주말·방학은 시간이 흐르지 않는다. 그리고 한 번에 12시간을 넘겨 흐르지 않는다.
@@ -3965,6 +4251,8 @@
       afterWelcome(startIntro, 250);
     } else { $('#gAsk').classList.remove('hidden'); if (!birds.length) openPanel('coop'); }
     if (state.lastAttend !== today()) { state.lastAttend = today(); markDirty(); }
+    if (GDN) syncGarden();
+    tickRest();
     if (state.lastWormGift !== today()) { state.lastWormGift = today(); state.worms = Math.min(9, (state.worms || 0) + 3); world.setWormCount(state.worms); markDirty(); if (birds.length) setTimeout(() => toast('🪱 오늘의 벌레 3마리가 벌레통에 도착했어요'), 4000); }
     for (const b of birds) decide(b);
 
@@ -4107,7 +4395,28 @@
     pigs() { return pigSys.summary(); },
     lookAt(x, z, zoom, elev) { if (zoom) state.settings.zoom = zoom; if (elev) state.settings.elev = elev; resize(); world.view.tx = x; world.view.tz = z; world.fit(W, H); return { x, z }; },
     trough() { const h = home(); return { x: h.trough.x, z: h.trough.z }; },
-    pigEnable(v) { pigSys.enable(v, true); return pigSys.on(); },
+    pigEnable(v) { pigSys.enable(v, true); layoutHome(); syncZoneTabs(); return pigSys.on(); },
+    setZone(z) { return setZone(z); },
+    getZone() { return currentZone; },
+    zoneDots() { return zoneDots(); },
+    pigstyVisible() { return !!(world.props.pigsty && world.props.pigsty.visible); },
+    classStatus() { return Object.assign({}, classStatus(), { bannerShown: !!($('#classBanner') && !$('#classBanner').classList.contains('hidden')), sleepingNow, coopZzz: coopZzz.style.display !== 'none', pigZzz: pigZzz.style.display !== 'none' }); },
+    setClassTime(hhmm) { if (CLS) CLS.setTestTime(hhmm); tickRest(); tickZzz(); return classStatus(); },
+    setClassSchedule(on, raw) { state.settings.classLock = !!on; state.settings.classSchedule = raw && CLS ? CLS.parseSchedule(raw) : null; classObserveTemp = false; tickRest(); tickZzz(); return classStatus(); },
+    setObserve(v) { classObserveTemp = !!v; tickRest(); tickZzz(); return classStatus(); },
+    setPin(pin) { state.settings.teacherPinHash = CLS ? CLS.hashPin(pin) : ''; return !!state.settings.teacherPinHash; },
+    verifyPin(pin) { return !!(CLS && CLS.verifyPin(pin, state.settings.teacherPinHash)); },
+    calmRestActive() { return state.settings.calmRest !== false && allCaredToday(); },
+    gardenState() { return GDN ? GDN.summary(state, today()) : null; },
+    gardenCompost(n) { if (!GDN) return null; GDN.addCompost(state, n); syncGarden(); return GDN.summary(state, today()); },
+    gardenTend(ignoreCap) { if (!GDN) return null; const r = GDN.tend(state, today(), !!ignoreCap); syncGarden(); return r; },
+    gardenHarvest() { if (!GDN) return null; const r = GDN.harvest(state); syncGarden(); return r; },
+    gardenFeed() { if (!GDN) return null; const r = GDN.feedVeggie(state, today()); syncGarden(); return r; },
+    classQr(opts) { const u = CLS.buildShareUrl(location.href, opts); return { url: u, svg: QR && QR.svg ? QR.svg(u, 128) : '' }; },
+    playCount() { const d = dailyPlayState(); return { count: d.count, max: RULE.maxPlayPerDay || 3 }; },
+    tryToy() { const ok = toyStart(); if (ok) toyStop(); return ok; },
+    propSources() { const o = {}; for (const [k, v] of Object.entries(world.props || {})) o[k] = (v.userData && v.userData.source) || 'none'; return o; },
+    setCamera(zoom, elev, tx, tz) { world.view.zoom = zoom; world.view.elev = elev; world.view.tx = tx; world.view.tz = tz; resize(); return world.view; },
     // 2026-10-03 편지 — 공중부양·보온등·여물통·이름·흙 속 퀴즈
     // 느린 화면(초당 10장)에서 착지 출렁임이 가라앉는가 — 병아리 모형을 0.1초씩 100번 돌려 몸 크기를 잰다
     slowLand(name) {

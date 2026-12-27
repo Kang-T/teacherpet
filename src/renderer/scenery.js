@@ -1,191 +1,220 @@
-// 티처펫 — 마당 밖 풍경 (저사양 병합·인스턴싱 최적화판)
-// 모든 정적 배경(울타리·나무·밭·언덕·앞마당)을 단일 메시/InstancedMesh로 묶어 드로우 콜을 최소화한다.
+// 티처펫 v2.5 — 512px 손그림 수채 지면 + 디오라마 받침 + 다층 둥근 나무 + 구역별 울타리.
+// 기존 scenery.parts 계약 및 setGround('grass'|'dirt'|'flowers'|'clover') 호환 유지.
 (function (g) {
-  const S = {};
-
+  const SKY_DEFAULT = 0xBFE0FA;
   function fade(THREE, hex, t, skyHex) {
-    return new THREE.Color(hex).lerp(new THREE.Color(skyHex), t);
+    return new THREE.Color(hex).lerp(new THREE.Color(skyHex === undefined ? SKY_DEFAULT : skyHex), t).getHex();
   }
 
+  // 다층 둥근 수채화 나무 (InstancedMesh 2회 + 부드러운 바닥 그림자 포함)
   function buildTreeInstanced(THREE, spots) {
     const B = g.TP_BATCH;
-    const parts = [];
-    const m4 = new THREE.Matrix4();
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.30, 2.2, 7);
-    parts.push({ geo: trunkGeo, color: 0xA9814F, matrix: new THREE.Matrix4().makeTranslation(0, 1.1, 0) });
-    for (const [dy, r, dx, dz] of [[2.6, 1.55, 0, 0], [3.5, 1.15, 0.5, 0.25], [3.3, 1.05, -0.55, -0.3]]) {
-      const sph = new THREE.SphereGeometry(r, 9, 6);
-      parts.push({ geo: sph, color: 0x6FAF62, matrix: new THREE.Matrix4().makeTranslation(dx, dy, dz) });
+    const tmpGeos = [];
+    const entries = [];
+    const trunkGeo = new THREE.CylinderGeometry(0.42, 0.68, 2.5, 9); tmpGeos.push(trunkGeo);
+    entries.push({ geo: trunkGeo, color: 0x996942, matrix: new THREE.Matrix4().makeTranslation(0, 1.25, 0) });
+
+    // 7-puff 유기적 수관 (윗쪽은 밝은 연두, 아래쪽은 깊은 초록 음영!)
+    const puffGeo = new THREE.SphereGeometry(1, 10, 8); tmpGeos.push(puffGeo);
+    const puffs = [
+      [0.0, 3.65, 0.0, 1.55, 1.32, 1.55, 0x62A84D],
+      [-1.08, 3.10, 0.42, 1.08, 0.94, 1.05, 0x529642],
+      [1.06, 3.08, -0.32, 1.10, 0.96, 1.08, 0x599F47],
+      [-0.42, 3.02, -0.98, 1.02, 0.88, 1.00, 0x4E8E3F],
+      [0.45, 3.02, 0.96, 1.05, 0.90, 1.02, 0x69AF52],
+      [0.10, 4.52, 0.08, 1.12, 0.94, 1.10, 0x7BC25C],
+      [-0.42, 4.18, 0.35, 0.86, 0.72, 0.86, 0x86CD64],
+    ];
+    for (const [x, y, z, sx, sy, sz, col] of puffs) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
+      entries.push({ geo: puffGeo, color: col, matrix: m });
     }
-    const merged = B.mergeColored(THREE, parts, { roughness: 0.88 });
-    for (const p of parts) p.geo.dispose();
-    const inst = new THREE.InstancedMesh(merged.geometry, merged.material, spots.length);
-    inst.castShadow = false; inst.receiveShadow = false;
-    const meta = spots.map(([tx, tz, s]) => ({ tx, tz, s, sway: Math.random() * Math.PI * 2 }));
-    const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-    for (let i = 0; i < meta.length; i++) {
-      const tr = meta[i];
-      pos.set(tr.tx, 0, tr.tz); sc.setScalar(tr.s);
-      m4.compose(pos, q, sc); inst.setMatrixAt(i, m4);
-    }
+    const mergedMesh = B.mergeColored(THREE, entries, {}); const mergedGeo = mergedMesh.geometry;
+    for (const tg of tmpGeos) tg.dispose();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0 });
+    const inst = new THREE.InstancedMesh(mergedGeo, mat, spots.length);
+    const shadowTex = (g.TP_TEX && g.TP_TEX.shadowSoft) ? g.TP_TEX.shadowSoft(THREE) : null;
+    const shGeo = new THREE.PlaneGeometry(5.6, 4.8); shGeo.rotateX(-Math.PI / 2);
+    const shMat = new THREE.MeshBasicMaterial({ map: shadowTex || null, color: shadowTex ? 0xFFFFFF : 0x24421A, transparent: true, opacity: shadowTex ? 0.36 : 0.18, depthWrite: false });
+    const shInst = new THREE.InstancedMesh(shGeo, shMat, spots.length);
+
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
+    const meta = [];
+    spots.forEach(([x, z, s], i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 1.9) % Math.PI);
+      pos.set(x, 0, z); scl.set(s, s, s);
+      m4.compose(pos, q, scl);
+      inst.setMatrixAt(i, m4);
+      pos.set(x - 0.35 * s, 0.022, z - 0.25 * s); q.identity();
+      m4.compose(pos, q, scl);
+      shInst.setMatrixAt(i, m4);
+      meta.push({ x, z, s, phase: Math.random() * Math.PI * 2 });
+    });
     inst.instanceMatrix.needsUpdate = true;
-    return { inst, meta };
+    shInst.instanceMatrix.needsUpdate = true;
+    const grp = new THREE.Group();
+    grp.add(inst, shInst);
+    return { inst: grp, meta };
   }
 
+  // 울타리 — 둥근 기둥 + 가로 레일 (구역별 색감 전환 지원!)
   function buildFenceMerged(THREE, YARD) {
     const B = g.TP_BATCH;
-    const entries = [];
-    const x0 = -YARD.w / 2, x1 = YARD.w / 2, z0 = -YARD.d, z1 = 0.6 + 1.4;
-    const POST_H = 1.15, STEP = 2.2;
-    const postGeo = new THREE.BoxGeometry(0.17, POST_H, 0.17);
-    const pushBox = (geo, col, mx) => entries.push({ geo, color: col, matrix: mx });
-    const sc = new THREE.Vector3(), q0 = new THREE.Quaternion(), pos = new THREE.Vector3();
+    const x0 = -YARD.w / 2 - 0.5, x1 = YARD.w / 2 + 0.5, z0 = -YARD.d - 0.5, z1 = 1.0;
+    const tmpGeos = [], entries = [];
+    const postGeo = new THREE.BoxGeometry(0.24, 1.48, 0.24); tmpGeos.push(postGeo);
+    const capGeo = new THREE.ConeGeometry(0.18, 0.18, 4); tmpGeos.push(capGeo);
+    const railXGeo = new THREE.BoxGeometry(1, 0.13, 0.10); tmpGeos.push(railXGeo);
+    const railZGeo = new THREE.BoxGeometry(0.10, 0.13, 1); tmpGeos.push(railZGeo);
+    const white = 0xFFFFFF;
+    const q45 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4);
 
-    const addPost = (x, z, k) => {
-      const f = k || 1;
-      sc.set(1, f, 1); pos.set(x, POST_H * f / 2, z);
-      pushBox(postGeo, 0xF2E7CE, new THREE.Matrix4().compose(pos, q0, sc));
-    };
-    for (let x = x0; x <= x1 + 0.01; x += STEP) addPost(x, z0, 1);
-    for (let z = z0; z <= z1 + 0.01; z += STEP) { addPost(x0, z, 1); addPost(x1, z, 1); }
-    for (let x = x0 + STEP; x <= x1 - STEP + 0.01; x += STEP) addPost(x, z1, 0.62);
-
-    const railGeos = [];
-    const addRail = (w, d, x, y, z) => {
-      const rg = new THREE.BoxGeometry(w, 0.12, d);
-      railGeos.push(rg);
-      pushBox(rg, 0xEADCBE, new THREE.Matrix4().makeTranslation(x, y, z));
-    };
-    const sideLen = z1 - z0;
-    for (const y of [0.45, 0.85]) {
-      addRail(YARD.w + 0.2, 0.09, 0, y, z0);
-      addRail(0.09, sideLen, x0, y, z0 + sideLen / 2);
-      addRail(0.09, sideLen, x1, y, z0 + sideLen / 2);
+    function addSpan(ax, az, bx, bz) {
+      const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / 3.0));
+      for (let i = 0; i <= n; i++) {
+        const px = ax + (bx - ax) * i / n, pz = az + (bz - az) * i / n;
+        entries.push({ geo: postGeo, color: white, matrix: new THREE.Matrix4().makeTranslation(px, 0.74, pz) });
+        entries.push({ geo: capGeo, color: white, matrix: new THREE.Matrix4().compose(new THREE.Vector3(px, 1.56, pz), q45, new THREE.Vector3(1, 1, 1)) });
+      }
+      const alongX = Math.abs(bx - ax) > Math.abs(bz - az);
+      const rg = alongX ? railXGeo : railZGeo;
+      const sc = alongX ? new THREE.Vector3(len, 1, 1) : new THREE.Vector3(1, 1, len);
+      for (const y of [0.46, 1.02]) {
+        entries.push({ geo: rg, color: white, matrix: new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) / 2, y, (az + bz) / 2), new THREE.Quaternion(), sc) });
+      }
     }
-    addRail(YARD.w + 0.2, 0.09, 0, 0.42, z1);
+    addSpan(x0, z0, x1, z0);
+    addSpan(x0, z0, x0, z1);
+    addSpan(x1, z0, x1, z1);
+    addSpan(x0, z1, -3.2, z1);
+    addSpan(3.2, z1, x1, z1);
 
-    const mesh = B.mergeColored(THREE, entries, { roughness: 0.85 });
-    postGeo.dispose();
-    for (const rg of railGeos) rg.dispose();
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0xF7F1E2, roughness: 0.80, metalness: 0 });
+    const mesh = B.mergeColored(THREE, entries, {});
+    mesh.material = fenceMat;
     const fence = new THREE.Group();
     fence.add(mesh);
-    return { fence, z1 };
+    for (const tg of tmpGeos) tg.dispose();
+    return { fence, fenceMat, z1 };
   }
 
   function buildFieldsAndHills(THREE) {
     const B = g.TP_BATCH;
-    const fEntries = [], fGeos = [];
-    const rotX = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-    for (const [fx, fz, w, d, hue, dark] of [
-      [-38, -50, 28, 15, 0xA8BE72, 0x93AC63], [38, -54, 32, 15, 0x9DB878, 0x8AA668],
-      [0, -62, 36, 13, 0xAEC07C, 0x99AE6C],
-    ]) {
-      const bg = new THREE.PlaneGeometry(w, d); fGeos.push(bg);
-      fEntries.push({ geo: bg, color: fade(THREE, hue, 0.04, 0xBFE0FA), matrix: new THREE.Matrix4().makeTranslation(fx, 0.02, fz).multiply(rotX) });
-      const rows = Math.floor(d / 2.8);
-      const rg = new THREE.PlaneGeometry(w * 0.9, 1.1); fGeos.push(rg);
-      const rCol = fade(THREE, dark, 0.04, 0xBFE0FA);
-      for (let i = 0; i < rows; i++) {
-        fEntries.push({ geo: rg, color: rCol, matrix: new THREE.Matrix4().makeTranslation(fx, 0.035, fz - d / 2 + 1.5 + i * 2.8).multiply(rotX) });
-      }
+    const tmpGeos = [], fieldEntries = [], hillEntries = [];
+    const discGeo = new THREE.CircleGeometry(1, 14); tmpGeos.push(discGeo);
+    const rx = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    for (const [x, z, r, col] of [[-52, -70, 26, 0x99CF6C], [48, -68, 28, 0x8DC662], [6, -90, 34, 0xA4D678], [-82, -45, 22, 0x8AC260], [84, -42, 24, 0x97CD69]]) {
+      const m = new THREE.Matrix4().makeTranslation(x, 0.005, z).multiply(rx).multiply(new THREE.Matrix4().makeScale(r, r * 0.72, 1));
+      fieldEntries.push({ geo: discGeo, color: col, matrix: m });
     }
-    const fields = new THREE.Group();
-    fields.add(B.mergeColored(THREE, fEntries, { roughness: 0.9 }));
-    for (const fg of fGeos) fg.dispose();
-
-    const hEntries = [];
-    const domeGeo = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    for (const [hx, hz, w, h, t] of [
-      [-58, -78, 96, 10, 0.1], [26, -84, 120, 13, 0.13], [96, -76, 88, 9, 0.08],
-      [-14, -94, 160, 16, 0.18], [-124, -88, 110, 11, 0.15], [130, -92, 116, 13, 0.16],
-    ]) {
-      const mx = new THREE.Matrix4().compose(new THREE.Vector3(hx, -0.5, hz), new THREE.Quaternion(), new THREE.Vector3(w / 2, h, w / 3.2));
-      hEntries.push({ geo: domeGeo, color: fade(THREE, 0x7FA86A, t, 0xBFE0FA), matrix: mx });
+    const moundGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); tmpGeos.push(moundGeo);
+    for (const [x, z, s, sy, col] of [[-60, -145, 58, 20, 0x7EBB5E], [12, -165, 76, 26, 0x8AC56B], [86, -142, 54, 18, 0x79B65A], [-125, -120, 48, 17, 0x86C068], [138, -122, 52, 19, 0x80BA61]]) {
+      hillEntries.push({ geo: moundGeo, color: fade(THREE, col, 0.25), matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, -1, z), new THREE.Quaternion(), new THREE.Vector3(s, sy, s * 0.65)) });
     }
-    const hills = new THREE.Group();
-    hills.add(B.mergeColored(THREE, hEntries, { roughness: 0.95 }));
-    domeGeo.dispose();
+    const fields = new THREE.Group(); fields.add(B.mergeColored(THREE, fieldEntries, { roughness: 0.92 }));
+    const hills = new THREE.Group(); hills.add(B.mergeColored(THREE, hillEntries, { roughness: 0.96, fog: false }));
+    for (const tg of tmpGeos) tg.dispose();
     return { fields, hills };
   }
 
+  // 앞쪽 둥근 관목 + 아기자기한 들꽃 (각진 8각 징검돌·네모 흙판 완전 제거!)
   function buildFrontMerged(THREE, z1) {
     const B = g.TP_BATCH;
-    const entries = [];
-    const pathShape = new THREE.Shape();
-    pathShape.moveTo(-1.5, 0); pathShape.lineTo(1.5, 0); pathShape.lineTo(2.6, 26); pathShape.lineTo(-2.6, 26); pathShape.closePath();
-    const pathGeo = new THREE.ShapeGeometry(pathShape);
-    const pathM = new THREE.Matrix4().makeTranslation(0, 0.014, z1 + 0.2)
-      .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
-      .multiply(new THREE.Matrix4().makeRotationZ(Math.PI));
-    entries.push({ geo: pathGeo, color: 0xC3B393, matrix: pathM });
-
-    const blobGeo = new THREE.SphereGeometry(1, 8, 6);
-    for (const [bx, bz, bs] of [
-      [-13, 7, 1.25], [-9.5, 15, 1.0], [12.5, 6, 1.15], [9, 14, 1.35],
-      [-17, 19, 1.5], [16, 21, 1.4], [-21, 4, 1.1], [20, 3, 1.2],
-    ]) {
-      for (const [dx, dy, dz, r] of [[0, 0, 0, 1.0], [0.85, -0.15, 0.2, 0.7], [-0.8, -0.2, -0.25, 0.65]]) {
-        const mx = new THREE.Matrix4().compose(
-          new THREE.Vector3(bx + dx * bs, dy * bs + 0.75 * bs, bz + dz * bs),
-          new THREE.Quaternion(),
-          new THREE.Vector3(r * bs, r * bs, r * bs)
-        );
-        entries.push({ geo: blobGeo, color: 0x66A45C, matrix: mx });
+    const entries = [], tmpGeos = [];
+    const blobGeo = new THREE.SphereGeometry(1, 10, 7); tmpGeos.push(blobGeo);
+    const shrubs = [
+      [-14.5, 4.5, 1.25], [-10.5, 13, 1.0], [13.5, 4.8, 1.2], [10.0, 12.5, 1.3],
+      [-17.2, -4.5, 1.15], [17.2, -5.0, 1.2], [-17.5, -24.0, 1.35], [17.5, -24.5, 1.3],
+    ];
+    for (const [bx, bz, bs] of shrubs) {
+      for (const [dx, dy, dz, r, col] of [
+        [0, 0, 0, 1.0, 0x5BA04D],
+        [0.78, -0.14, 0.24, 0.72, 0x6DB55A],
+        [-0.74, -0.18, -0.20, 0.66, 0x529244],
+        [0.12, 0.42, 0.08, 0.58, 0x7BC363],
+      ]) {
+        entries.push({ geo: blobGeo, color: col, matrix: new THREE.Matrix4().compose(new THREE.Vector3(bx + dx * bs, dy * bs + 0.65 * bs, bz + dz * bs), new THREE.Quaternion(), new THREE.Vector3(r * bs, r * bs * 0.85, r * bs)) });
       }
     }
-    const flGeo = new THREE.SphereGeometry(0.16, 6, 4);
-    for (let i = 0; i < 14; i++) {
+    const flGeo = new THREE.SphereGeometry(0.18, 6, 4); tmpGeos.push(flGeo);
+    const flCore = new THREE.SphereGeometry(0.085, 5, 3); tmpGeos.push(flCore);
+    for (let i = 0; i < 28; i++) {
       const side = i % 2 ? 1 : -1;
-      const fz = 3 + Math.random() * 20;
-      const fxp = side * (3.2 + fz * 0.13 + Math.random() * 2.2);
-      const mx = new THREE.Matrix4().compose(new THREE.Vector3(fxp, 0.16, fz), new THREE.Quaternion(), new THREE.Vector3(1, 0.7, 1));
-      entries.push({ geo: flGeo, color: i % 3 ? 0xFFE07A : 0xF6A8C0, matrix: mx });
+      const fz = z1 + 1.0 + (i * 0.85) % 16;
+      const fxp = side * (3.8 + (i * 1.3) % 11);
+      entries.push({ geo: flGeo, color: i % 3 === 0 ? 0xF8B4C8 : i % 3 === 1 ? 0xFFFDF5 : 0xFFE37E, matrix: new THREE.Matrix4().compose(new THREE.Vector3(fxp, 0.14, fz), new THREE.Quaternion(), new THREE.Vector3(1.15, 0.5, 1.15)) });
+      entries.push({ geo: flCore, color: 0xF4B942, matrix: new THREE.Matrix4().makeTranslation(fxp, 0.22, fz) });
     }
+    // 울타리 안쪽 모서리 데이지·부드러운 조약돌 (기존 front 메시 병합 → 드로우콜 +0!)
+    const stoneGeo = new THREE.SphereGeometry(0.32, 7, 5); tmpGeos.push(stoneGeo);
+    const cornerSpots = [
+      [-14.2, -1.2], [-12.8, -0.8], [13.5, -1.4], [14.6, -2.6],
+      [-14.4, -27.2], [-12.0, -28.0], [12.4, -27.8], [14.5, -26.4],
+      [-5.2, -0.9], [5.4, -1.0],
+    ];
+    cornerSpots.forEach(([cx, cz], idx) => {
+      entries.push({ geo: flGeo, color: idx % 2 ? 0xFFFDF5 : 0xFFE37E, matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx, 0.12, cz), new THREE.Quaternion(), new THREE.Vector3(1.05, 0.45, 1.05)) });
+      entries.push({ geo: flCore, color: 0xF4B942, matrix: new THREE.Matrix4().makeTranslation(cx, 0.19, cz) });
+      if (idx % 2 === 0) {
+        entries.push({ geo: stoneGeo, color: idx % 4 === 0 ? 0xB5AFA2 : 0x9F988A, matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx + 0.65, 0.08, cz - 0.35), new THREE.Quaternion(), new THREE.Vector3(1.2, 0.38, 0.9)) });
+      }
+    });
     const front = new THREE.Group();
-    front.add(B.mergeColored(THREE, entries, { roughness: 0.88 }));
-    pathGeo.dispose(); blobGeo.dispose(); flGeo.dispose();
+    front.add(B.mergeColored(THREE, entries, { roughness: 0.86 }));
+    for (const tg of tmpGeos) tg.dispose();
     return front;
   }
 
   function build(THREE, scene, YARD) {
-    const hard = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0 }, extra || {}));
+    const texGrassFar = g.TP_TEX ? g.TP_TEX.grass(THREE, 90) : null;
+    const yardTex = {
+      coop: g.TP_TEX ? g.TP_TEX.yardGround(THREE, 'coop') : null,
+      pig: g.TP_TEX ? g.TP_TEX.yardGround(THREE, 'pig') : null,
+      garden: g.TP_TEX ? g.TP_TEX.yardGround(THREE, 'garden') : null,
+    };
+    const hard = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.86, metalness: 0 }, extra || {}));
     const root = new THREE.Group(); scene.add(root);
     const m4 = new THREE.Matrix4();
 
-    // 바닥
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 1, 1), hard(0x8FCB6B));
+    // 원경 초원 바닥
+    if (!scene.fog) scene.fog = new THREE.Fog(SKY_DEFAULT, 80, 220);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 1, 1), hard(0x88C864, { map: texGrassFar }));
     ground.rotation.x = -Math.PI / 2; ground.position.z = -YARD.d / 2;
     root.add(ground);
-    const patchMat = hard(0x9AD478);
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(YARD.w + 2, YARD.d + 2), patchMat);
-    patch.rotation.x = -Math.PI / 2; patch.position.set(0, 0.014, -YARD.d / 2 + 0.3);
-    root.add(patch);
-    const patchEdge = new THREE.Mesh(new THREE.PlaneGeometry(YARD.w + 7, YARD.d + 7), hard(0x8FCB6B));
-    patchEdge.rotation.x = -Math.PI / 2; patchEdge.position.set(0, 0.008, -YARD.d / 2 + 0.3);
-    root.add(patchEdge);
 
-    // 풀포기 (InstancedMesh 1회)
+    // 512px 구역별 손그림 수채 마당 바닥
+    const patchMat = hard(0xFFFFFF, { map: yardTex.coop || texGrassFar });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(YARD.w + 2.2, YARD.d + 2.4), patchMat);
+    patch.rotation.x = -Math.PI / 2; patch.position.set(0, 0.015, -YARD.d / 2 + 0.35);
+    root.add(patch);
+
+    // 아기자기한 디오라마 가장자리 흙 테두리(평면에서 둥근 섬 느낌)
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(YARD.w + 2.6, 0.36, YARD.d + 2.8), hard(0xA68158));
+    rim.position.set(0, -0.17, -YARD.d / 2 + 0.35);
+    root.add(rim);
+
+    // 부드러운 클로버·잔디 덤불 (뾰족한 원뿔 뿔 제거!)
     const tufts = new THREE.Group(); root.add(tufts);
-    const tuftMat = hard(0x7CC05C);
-    const tuftGeo = new THREE.ConeGeometry(0.075, 0.58, 4);
+    const tuftMat = hard(0x64AE4A);
+    const tuftGeo = new THREE.SphereGeometry(0.16, 6, 4);
+    tuftGeo.scale(1.15, 0.55, 1.15);
     const TUFT_SPOTS = [];
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < 42; i++) {
       const x = -YARD.w / 2 + 1.4 + Math.random() * (YARD.w - 2.8);
-      const z = -YARD.d + 1.2 + Math.random() * (YARD.d - 2.0);
+      const z = -YARD.d + 1.4 + Math.random() * (YARD.d - 2.4);
       const midness = 1 - Math.min(1, Math.hypot(x / (YARD.w / 2), (z + YARD.d / 2) / (YARD.d / 2)));
-      if (Math.random() < midness * 0.7) continue;
+      if (Math.random() < midness * 0.78) continue;
       TUFT_SPOTS.push([x, z]);
     }
     const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFT_SPOTS.length * 3);
     {
       const q = new THREE.Quaternion(), p3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
-      const axis = new THREE.Vector3(0, 0, 1);
       let n = 0;
       for (const [x, z] of TUFT_SPOTS) {
         for (let k = 0; k < 3; k++) {
-          const a = (k - 1) * 0.5 + (Math.random() - 0.5) * 0.3;
-          const h = 0.7 + Math.random() * 0.7;
-          q.setFromAxisAngle(axis, a); p3.set(x + (k - 1) * 0.12, 0.2 * h, z + (Math.random() - 0.5) * 0.18); sc3.set(1, h, 1);
+          const s = 0.7 + Math.random() * 0.65;
+          p3.set(x + (k - 1) * 0.19, 0.05 * s, z + (Math.random() - 0.5) * 0.22);
+          sc3.set(s, s, s);
           m4.compose(p3, q, sc3); tuftMesh.setMatrixAt(n++, m4);
         }
       }
@@ -211,7 +240,7 @@
           const mid = 1 - Math.min(1, Math.hypot(x / (YARD.w / 2), (z + YARD.d / 2) / (YARD.d / 2)));
           if (!edge || mid < 0.65) break;
         }
-        const h = 0.28 + Math.random() * 0.22, s = 0.85 + Math.random() * 0.65;
+        const h = 0.26 + Math.random() * 0.20, s = 0.85 + Math.random() * 0.65;
         p3.set(x, h, z); sc3.set(s, 1, s); m4.compose(p3, q, sc3); petalMesh.setMatrixAt(i, m4);
         p3.set(x, h + 0.025, z); sc3.set(1, 0.6, 1); m4.compose(p3, q, sc3); coreMesh.setMatrixAt(i, m4);
         p3.set(x, h / 2, z); sc3.set(1, h, 1); m4.compose(p3, q, sc3); stemMesh.setMatrixAt(i, m4);
@@ -227,73 +256,97 @@
       petalMesh.instanceColor.needsUpdate = true;
     }
 
-    // 울타리 (병합 1회)
-    const { fence, z1 } = buildFenceMerged(THREE, YARD);
+    const { fence, fenceMat, z1 } = buildFenceMerged(THREE, YARD);
     root.add(fence);
-
-    // 나무 (InstancedMesh 1회)
-    const TREE_SPOTS = [
-      [-24, -12, 1.0], [-20, -26, 1.25], [-31, -34, 1.5], [24, -10, 1.1], [21, -24, 1.3],
-      [32, -33, 1.45], [-13, -41, 1.2], [9, -43, 1.35], [-35, -20, 1.15], [36, -19, 1.1],
-      [-44, -30, 1.3], [45, -28, 1.25],
-      [-30, -56, 1.5], [33, -58, 1.55], [-52, -52, 1.4], [54, -50, 1.45], [-2, -66, 1.5],
-    ];
-    const treesPack = buildTreeInstanced(THREE, TREE_SPOTS);
-    const trees = new THREE.Group(); trees.add(treesPack.inst); root.add(trees);
-
-    // 밭 · 언덕 · 앞마당 (각 병합 1회)
     const { fields, hills } = buildFieldsAndHills(THREE);
     root.add(fields, hills);
+
+    const treesObj = buildTreeInstanced(THREE, [
+      [-23, -18, 1.32], [-27, -34, 1.55], [24, -19, 1.30], [28, -36, 1.62],
+      [-8, -42, 1.44], [11, -40, 1.35], [-40, -10, 1.72], [42, -9, 1.68],
+      [-21, 5, 1.15], [22, 6, 1.22],
+    ]);
+    const trees = treesObj.inst;
+    root.add(trees);
     const front = buildFrontMerged(THREE, z1);
     root.add(front);
 
-    scene.fog = new THREE.Fog(0xBFE0FA, 70, 330);
+    // 뭉게구름
+    const clouds = new THREE.Group();
+    const clMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.65, fog: false });
+    const clPuff = new THREE.SphereGeometry(1, 8, 6);
+    for (const [cx, cy, cz, s] of [[-46, 36, -110, 7.5], [12, 42, -128, 9.2], [62, 34, -104, 6.8], [-12, 31, -92, 5.2]]) {
+      const cg = new THREE.Group();
+      for (const [dx, dy, r] of [[0, 0, 1.0], [-0.9, -0.18, 0.72], [0.95, -0.14, 0.78]]) {
+        const m = new THREE.Mesh(clPuff, clMat);
+        m.position.set(dx * s, dy * s, 0); m.scale.set(r * s, r * s * 0.62, r * s * 0.55);
+        cg.add(m);
+      }
+      cg.position.set(cx, cy, cz);
+      clouds.add(cg);
+    }
+    root.add(clouds);
 
+    let skyHex = SKY_DEFAULT, camD = 60, wind = 0.2, lowDetail = false;
+    let curZone = 'coop';
+    let customGround = false;
+
+    function setZone(zone) {
+      curZone = (zone === 'pig' || zone === 'garden') ? zone : 'coop';
+      if (!customGround && yardTex[curZone]) {
+        patchMat.map = yardTex[curZone];
+        patchMat.color.setHex(0xFFFFFF);
+        patchMat.needsUpdate = true;
+      }
+      fenceMat.color.setHex(curZone === 'pig' ? 0xA87649 : curZone === 'garden' ? 0xF6F0E2 : 0xF8F4EA);
+    }
     function setGround(near, mid, tuft, bloom) {
       setBloom(bloom || null);
-      patchMat.color.set(near);
-      patchEdge.material.color.set(mid);
+      const isDefaultGrass = (() => {
+        if (near === undefined || near === null) return true;
+        if (bloom) return true;
+        const c = new THREE.Color(near);
+        return c.g > c.r * 1.05 && c.g > c.b * 1.15;
+      })();
+      customGround = !isDefaultGrass;
+      if (!customGround && yardTex[curZone]) {
+        patchMat.map = yardTex[curZone];
+        patchMat.color.setHex(0xFFFFFF);
+        patchMat.needsUpdate = true;
+      } else {
+        if (near !== undefined && near !== null) patchMat.color.set(near);
+        patchMat.map = texGrassFar;
+        patchMat.needsUpdate = true;
+      }
+      if (mid !== undefined && mid !== null) ground.material.color.set(mid);
+      else ground.material.color.setHex(0x88C864);
       tufts.visible = tuft !== null && !lowDetail;
-      if (tuft !== null) tuftMat.color.set(tuft);
+      if (tuft !== undefined && tuft !== null) tuftMat.color.set(tuft);
+      else tuftMat.color.setHex(0x64AE4A);
     }
-    let haze = 0.12, camD = 120, lowDetail = false;
     function applyFog() {
-      scene.fog.near = camD * (1.45 - haze * 0.7);
-      scene.fog.far = camD * (1.85 - haze * 0.35);
+      if (scene.fog) { scene.fog.color.setHex(skyHex); scene.fog.near = Math.max(40, camD * 1.15); scene.fog.far = Math.max(120, camD * 3.1); }
     }
     function setSkyTone(hex, h) {
-      scene.fog.color.set(hex);
-      if (typeof h === 'number') haze = Math.max(0, Math.min(1, h));
+      skyHex = hex;
+      if (h !== undefined) clouds.visible = h > 6 && h < 19;
       applyFog();
     }
     function setCamDist(D) { camD = D; applyFog(); }
     function setLowDetail(on) {
       lowDetail = !!on;
-      front.visible = !lowDetail;
       tufts.visible = !lowDetail;
+      clouds.visible = !lowDetail;
     }
-    let windy = 0, t = 0;
-    const setWind = (v) => { windy = v; };
-    const swayAxis = new THREE.Vector3(0, 0, 1);
-    const swayQ = new THREE.Quaternion(), swayP = new THREE.Vector3(), swayS = new THREE.Vector3();
+    let t = 0;
     function tick(dt) {
       t += dt;
-      if (lowDetail || windy < 0.02) return;
-      const amp = 0.012 + windy * 0.05;
-      const meta = treesPack.meta;
-      for (let i = 0; i < meta.length; i++) {
-        const tr = meta[i];
-        swayQ.setFromAxisAngle(swayAxis, Math.sin(t * (0.6 + windy * 1.8) + tr.sway) * amp);
-        swayP.set(tr.tx, 0, tr.tz); swayS.setScalar(tr.s);
-        m4.compose(swayP, swayQ, swayS);
-        treesPack.inst.setMatrixAt(i, m4);
-      }
-      treesPack.inst.instanceMatrix.needsUpdate = true;
+      if (!lowDetail && clouds.visible) clouds.position.x = Math.sin(t * 0.015) * (4 + wind * 8);
     }
 
-    return { root, parts: { ground, patch, fence, trees, fields, hills, front, flowers, tufts }, setGround, setSkyTone, setCamDist, setWind, setLowDetail, tick };
+    setZone('coop');
+    return { root, parts: { ground, patch, fence, trees, fields, hills, front, flowers, tufts }, setGround, setZone, setSkyTone, setCamDist, setWind: (w) => { wind = w; }, setLowDetail, tick };
   }
 
-  S.build = build;
-  g.TP_SCENERY = S;
-})(typeof window !== 'undefined' ? window : module.exports);
+  g.TP_SCENERY = { build };
+})(typeof window !== 'undefined' ? window : globalThis);

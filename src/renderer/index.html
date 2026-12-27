@@ -8,6 +8,21 @@
 </head>
 <body>
 <div id="stageHost"></div>
+<nav id="zoneTabs" aria-label="농장 구역 선택">
+  <button data-zone="coop" class="zoneBtn active">🐔 닭장 마당<i class="zdot hidden"></i></button>
+  <button data-zone="pig" class="zoneBtn hidden">🐷 돼지 우리<i class="zdot hidden"></i></button>
+  <button data-zone="garden" class="zoneBtn">🌱 퇴비 텃밭<i class="zdot hidden"></i></button>
+</nav>
+<div id="perfHint" class="hidden" role="status">
+  <span>🐢 화면이 조금 느려요. 가볍게 바꿀까요?</span>
+  <button id="btnPerfLow" class="small primary">⚡ 저사양 모드</button>
+  <button id="btnPerf2d" class="small">🖼️ 2D 모드</button>
+  <button id="btnPerfClose" class="small" title="닫기">✕</button>
+</div>
+<div id="classBanner" class="hidden" role="status" aria-live="polite">
+  <span id="classBannerText">📚 수업 시간이에요 · 동물들도 쉬고 있어요</span>
+  <button id="btnClassObserve" class="small">🔓 선생님 관찰 열기</button>
+</div>
 <div id="wxBadge" class="hidden" title="오늘의 날씨와 농장 온도"><span id="wxIcon">☀️</span><span id="wxName">맑음</span><b id="wxClass"></b><span id="wxTemp"></span></div>
 <div id="quest" class="hidden" title="눌러서 할머니께 자세히 듣기"><div class="qDone hidden" id="qDone">✅ 오늘 돌봄 끝 — 내일 또 만나요</div><div id="qMission"><div class="qHead">📋 미션 <b id="qCount"></b></div><div class="qTitle"><span id="qIcon"></span> <span id="qTitle"></span></div><div class="qHint" id="qHint"></div></div></div>
 <div id="bubbles"></div>
@@ -56,6 +71,12 @@
         <div class="row tiny"><label class="chk"><input type="checkbox" id="chkDetail"> 숫자로 자세히 보기</label></div>
       </div>
     </div>
+    <div id="gardenBox" class="petCard gardenCard">
+      <div class="head"><span class="name">🌱 친환경 퇴비 텃밭</span><span class="stage" id="gardenStage">—</span></div>
+      <div class="stat"><b>♻️ 퇴비</b><span class="say" id="gardenCompost">0개</span><button class="small primary" id="btnGardenTend">퇴비·물 주기</button></div>
+      <div class="stat"><b>🥕 채소</b><span class="say" id="gardenVeggies">0개</span><button class="small" id="btnGardenHarvest">수확하기</button><button class="small" id="btnGardenFeed">간식 주기</button></div>
+      <div class="hint">마당 똥을 치우면 퇴비가 쌓여요. 채소를 키워 친구들에게 건강한 간식을 나눠 주세요 (실과 친환경 순환 농업).</div>
+    </div>
     <div id="pigBox" class="hidden"></div>
     <div id="flockList"></div>
     <div id="starterBox" class="hidden">
@@ -87,6 +108,22 @@
       <div class="btnRow">
         <button id="btnExport2" class="big">파일로 저장</button>
         <button id="btnImport2" class="big">파일에서 가져오기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>🏫 수업 집중 보호 (교사용)</h4>
+      <label class="sw"><span>📚 수업 시간에 자동 낮잠</span><input type="checkbox" id="classLockOn"><i></i></label>
+      <label class="sw"><span>🌙 돌봄 완료 시 자연 휴식</span><input type="checkbox" id="calmRestOn"><i></i></label>
+      <p class="tiny" id="classLockInfo">초등 기본 시간표(1~6교시, 점심 12:10~13:00 개방)에 맞춰 수업 중에는 동물들이 쉬고, 쉬는 시간에 자동으로 깨어나요. 외부 전송·개인정보 수집 없음.</p>
+      <div class="btnRow wrap">
+        <button id="btnSetPin">🔐 교사 PIN 설정</button>
+        <button id="btnClassLink">🔗 수업 링크·QR 만들기</button>
+      </div>
+      <div id="classShareBox" class="hidden">
+        <input id="classShareUrl" type="text" readonly autocomplete="off" style="width:100%;margin-top:6px;font-size:12px;">
+        <div class="btnRow"><button id="btnCopyClassUrl" class="small">주소 복사</button></div>
+        <div id="classQrWrap" style="margin-top:8px;text-align:center;"></div>
       </div>
     </div>
 
@@ -205,6 +242,7 @@
 <script src="vendor/three.global.js"></script>
 <script src="vendor/gltf-loader.global.js"></script>
 <script src="models3d.js"></script>
+<script src="textures.js"></script>
 <script src="core/util.js"></script>
 <script src="core/config.js"></script>
 <script src="core/news.js"></script>
@@ -224,6 +262,8 @@
 <script src="sim/school.js"></script>
 <script src="sim/hygiene.js"></script>
 <script src="sim/health.js"></script>
+<script src="sim/classroom.js"></script>
+<script src="sim/garden.js"></script>
 <script src="chick3d.js"></script>
 <script src="pig3d.js"></script>
 <script src="farm/pigs.js"></script>

@@ -110,7 +110,7 @@
     if (!entry) return null;
     const mat = entry.mat.clone();
     mat.userData.base = entry.mat.userData.base.clone();
-    if (opts) Object.assign(mat, opts);
+    if (opts) { Object.assign(mat, opts); if (opts.map) mat.needsUpdate = true; }
     const mesh = new THREE.Mesh(entry.geo, mat);
     mesh.name = partName;
     return mesh;
