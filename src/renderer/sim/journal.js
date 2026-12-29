@@ -10,7 +10,7 @@
 
   // kind → { icon, 제목, 본문(닭 이름을 받아 만든다) }
   const KINDS = {
-    start:     { icon: '🐤', title: '첫 만남',     line: (n) => `할머니에게 ${n}(이)를 받았어요.` },
+    start:     { icon: '🐤', title: '첫 만남',     line: (n) => `숲지기 다람과 ${n}(이)를 처음 만났어요.` },
     hatch:     { icon: '🐣', title: '부화',       line: (n) => `알에서 ${n}(이)가 나왔어요. 21일을 기다렸어요.` },
     young:     { icon: '🐥', title: '어린닭',     line: (n, d) => `${n}(이)의 볏이 자랐어요. ${d.sex === 'f' ? '암컷' : '수컷'}이었어요.` },
     adult:     { icon: '🐔', title: '어른',       line: (n, d) => (d.sex === 'f' ? `${n}(이)가 암탉이 되었어요.` : `${n}(이)가 수탉이 되었어요.`) },

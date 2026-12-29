@@ -494,7 +494,7 @@ body.uiIdle #quest { opacity: .55; }
 .teacherCard { border-color: #8D6E4C; background: #FFFBF0; }
 
 
-#granny:not(.hidden) ~ #gardenHud { bottom: 132px; }
+body.grannyOpen #gardenHud { bottom: 174px; }
 
 .shareUrlRow { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .shareUrlRow input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; border: 1.5px solid #C9B79C; border-radius: 8px; background: #FFFDF7; }
@@ -507,3 +507,9 @@ body.uiIdle #quest { opacity: .55; }
 .teacherCard .sw { padding: 3px 0; }
 .teacherCard .tiny { margin: 4px 0 6px; line-height: 1.4; }
 #classQrWrap { margin-top: 6px !important; }
+
+#teacherCard .row { margin: 4px 0; }
+#teacherCard select { padding: 4px 7px !important; font-size: 12.5px !important; }
+#classQrWrap svg { width: 112px; height: 112px; }
+
+#classBanner { padding: 5px 12px; font-size: 12.5px; gap: 8px; }

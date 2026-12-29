@@ -715,8 +715,8 @@
     for (let i = 0; i < 100 && T.grannyButtons().length < 4; i++) await wait(150);
     ok('퀴즈는 보기 4개로 묻는다', !!qid && T.grannyButtons().length === 4, `문제 ${qid} · 보기 ${T.grannyButtons().length}`);
     T.clickGranny(0);
-    for (let i = 0; i < 100 && !/맞았다|답은/.test(T.grannyText()); i++) await wait(150);
-    ok('답하면 맞았는지와 까닭을 알려 준다', /맞았다|답은/.test(T.grannyText()), T.grannyText().slice(0, 40));
+    for (let i = 0; i < 100 && !/맞았다|맞았어요|답은/.test(T.grannyText()); i++) await wait(150);
+    ok('답하면 맞았는지와 까닭을 알려 준다', /맞았다|맞았어요|답은/.test(T.grannyText()), T.grannyText().slice(0, 40));
     for (let i = 0; i < 40 && !T.grannyButtons().length; i++) await wait(150);
     const gb = T.grannyButtons();
     if (gb.length) T.clickGranny(gb.length - 1);

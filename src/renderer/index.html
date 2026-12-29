@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
-<title>티처펫</title>
+<title>티처펫 · 학교 뒤 숲마당</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,18 +32,18 @@
   <button id="ghBtnFeed" class="small">🥬 간식 주기</button>
 </div>
 <div id="wxBadge" class="hidden" title="오늘의 날씨와 농장 온도"><span id="wxIcon">☀️</span><span id="wxName">맑음</span><b id="wxClass"></b><span id="wxTemp"></span></div>
-<div id="quest" class="hidden" title="눌러서 할머니께 자세히 듣기"><div class="qDone hidden" id="qDone">✅ 오늘 돌봄 끝 — 내일 또 만나요</div><div id="qMission"><div class="qHead">📋 미션 <b id="qCount"></b></div><div class="qTitle"><span id="qIcon"></span> <span id="qTitle"></span></div><div class="qHint" id="qHint"></div></div></div>
+<div id="quest" class="hidden" title="눌러서 숲지기 다람에게 자세히 듣기"><div class="qDone hidden" id="qDone">✅ 오늘 돌봄 끝 — 내일 또 만나요</div><div id="qMission"><div class="qHead">📋 미션 <b id="qCount"></b></div><div class="qTitle"><span id="qIcon"></span> <span id="qTitle"></span></div><div class="qHint" id="qHint"></div></div></div>
 <div id="bubbles"></div>
 <div id="toasts"></div>
 <div id="granny" class="hidden">
   <img id="gImg" alt="">
   <div class="gBox">
-    <div class="gName">할머니</div>
+    <div class="gName">숲지기 다람</div>
     <p id="gSay"></p>
     <div id="gBtns"></div>
   </div>
 </div>
-<button id="gAsk" class="hidden" title="할머니께 여쭤보기">👵 여쭤보기</button>
+<button id="gAsk" class="hidden" title="숲지기 다람에게 여쭤보기">🐿️ 여쭤보기</button>
 
 
 <div id="dim"></div>
@@ -75,7 +75,7 @@
           <span id="feedHint"></span></div>
         <div class="stat"><b>😷 공기</b><span class="say" id="ammLabel"></span></div>
         <div class="row tiny"><span>🪱 벌레 <b id="wormCount">0</b></span><button class="small" id="btnBuyWorm">🪱 1🪙</button><button class="small" id="btnBuyMed">💊 약 사기</button><button class="small" id="btnAlbum">📔 관찰일지</button><button class="small" id="btnShop">🧺 꾸미기</button><button class="small primary" id="btnChal">🌡️ 온도 챌린지 (5분)</button></div>
-        <div class="row tiny"><span class="label">✉️ 편지</span><button class="small" id="btnLetter">할머니께 편지 쓰기</button><span class="hint">고치고 싶은 것을 알려 주세요</span></div>
+        <div class="row tiny"><span class="label">✉️ 편지</span><button class="small" id="btnLetter">의견 보내기</button><span class="hint">고치고 싶은 것을 알려 주세요</span></div>
         <div class="row tiny"><label class="chk"><input type="checkbox" id="chkDetail"> 숫자로 자세히 보기</label></div>
       </div>
     </div>
@@ -88,7 +88,7 @@
     <div id="pigBox" class="hidden"></div>
     <div id="flockList"></div>
     <div id="starterBox" class="hidden">
-      <p class="hint">아직 아무도 없어요. 할머니께 병아리를 받아 시작해요.</p>
+      <p class="hint">아직 아무도 없어요. 숲지기 다람과 병아리를 맞아 시작해요.</p>
       <button class="primary" id="btnStarter">🐤 병아리 받기</button>
     </div>
     <p class="hint" id="coopHint"></p>
@@ -100,13 +100,22 @@
   <section data-tab="settings" class="tab">
     <div class="card teacherCard" id="teacherCard">
       <h4>🏫 수업 집중 보호 (교사용)</h4>
-      <label class="sw"><span>📚 수업 시간에 자동 낮잠</span><input type="checkbox" id="classLockOn"><i></i></label>
+      <label class="sw"><span>🔔 수업 종이 울리면 자동 낮잠</span><input type="checkbox" id="classLockOn"><i></i></label>
       <label class="sw"><span>🌙 돌봄 완료 시 자연 휴식</span><input type="checkbox" id="calmRestOn"><i></i></label>
       <label class="row"><span>시간표 프리셋</span>
         <select id="classPreset" style="flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid #C9B79C;background:#FFFDF7;font:inherit;font-size:13px;">
           <option value="elem">초등 기본 (40분 수업 / 10분 쉬는시간)</option>
           <option value="lower">저학년 (35분 수업 / 10분 쉬는시간)</option>
           <option value="morning">오전 집중 (1~4교시 자동 잠금)</option>
+        </select>
+      </label>
+      <label class="row"><span>계절 표시</span>
+        <select id="seasonOverride" style="flex:1;padding:6px 8px;border-radius:8px;border:1.5px solid #C9B79C;background:#FFFDF7;font:inherit;font-size:13px;">
+          <option value="auto">자동 (오늘 날짜에 맞춤)</option>
+          <option value="spring">봄 · 연두 새잎</option>
+          <option value="summer">여름 · 짙은 녹음</option>
+          <option value="autumn">가을 · 황금 단풍</option>
+          <option value="winter">겨울 · 차분한 솔잎</option>
         </select>
       </label>
       <p class="tiny" id="classLockInfo">초등 기본 시간표(1~6교시, 점심 12:10~13:00 개방)에 맞춰 수업 중에는 동물들이 쉬고, 쉬는 시간에 자동으로 깨어나요. 외부 전송·개인정보 수집 없음.</p>
@@ -129,7 +138,7 @@
       <label class="sw"><span>🖱️ 기본 화살표 쓰기</span><input type="checkbox" id="plainCursor"><i></i></label>
       <label class="sw"><span>🐣 수업용 빠르게 키우기</span><input type="checkbox" id="fastGrow"><i></i></label>
       <label class="sw"><span>🐷 돼지 식구 들이기</span><input type="checkbox" id="pigOn"><i></i></label>
-      <p class="tiny">켜면 할머니가 새끼 밴 어미 돼지를 데려와요. 닭은 알을, 돼지는 새끼를 낳아요.<br>선생님이 링크 끝에 <code>?pig=1</code> 을 붙여 나눠 주면 저절로 켜져요.</p>
+      <p class="tiny">켜면 숲지기 다람이 새끼 밴 어미 돼지를 데려와요. 닭은 알을, 돼지는 새끼를 낳아요.<br>선생님이 링크 끝에 <code>?pig=1</code> 을 붙여 나눠 주면 저절로 켜져요.</p>
       <p class="tiny">켜면 알 2 · 병아리 4 · 어린닭 6 돌본 날이면 자라요 (원래는 7 · 14 · 28).<br>선생님이 링크 끝에 <code>?fast=1</code> 을 붙여 나눠 주면 저절로 켜져요.</p>
       <label class="sw"><span>🗓️ 주말에는 쉴래요</span><input type="checkbox" id="useCalendar"><i></i></label>
       <label class="sw"><span>⚡ 저사양 모드 (웨일북 추천)</span><input type="checkbox" id="lowPowerOn"><i></i></label>
@@ -150,7 +159,7 @@
       <p id="wxLine">—</p>
       <label class="row"><span>우리 반</span>
         <input id="classCode" type="text" inputmode="numeric" maxlength="8" placeholder="5-3" autocomplete="off"></label>
-      <p class="tiny">같은 반 친구들과 날씨가 같아져요. 비워 두면 모두와 같은 날씨예요.<br>이 기기에만 저장되고 인터넷으로 보내지 않아요.</p>
+      <p class="tiny">같은 반 친구들과 날씨가 같아져요. 실명·전화번호는 쓰지 말고 반 번호만 적어요. 비워 두면 모두와 같은 날씨예요.<br>이 기기에만 저장되고 인터넷으로 보내지 않아요.</p>
       <div class="btnRow"><button id="btnBrag">오늘 자랑 글 복사</button></div>
     </div>
 
@@ -202,7 +211,7 @@
 
 <div id="shopModal" class="ui hidden"><div class="modalCard shopCard">
   <div class="jHead">
-    <h3>🧺 할머니의 가게</h3>
+    <h3>🧺 숲지기 다람의 가게</h3>
     <div class="jActs"><span id="shopCoins">🪙 0</span><button class="small" id="closeShop">✕</button></div>
   </div>
   <div class="shopTabs">

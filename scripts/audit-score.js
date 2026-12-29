@@ -319,6 +319,7 @@ async function captureRoundShots(b) {
   await b.ev(`(() => { window.__tpTest.setCamera(1, 18.5, 0.0, -12.0); window.__tpTest.closeUi(); })()`);
 
   stats.pig = await probeZone(b, 'pig', 900);
+  await b.ev(`if (document.getElementById('toasts')) document.getElementById('toasts').innerHTML = ''; window.__tpTest.grannyClose?.(); document.body.classList.remove('grannyOpen');`);
   await b.shot(`audit_r${ROUND}_zone2_pigsty.png`);
 
   await b.ev(`(() => {
@@ -395,6 +396,12 @@ async function runFunctionalSuite(b, breakStats) {
     const qr = T.classQr({ pig: true, classMode: 'elem' });
     out.offlineQr = !!(qr.url.includes('pig=1') && qr.url.includes('class=elem') && qr.svg.startsWith('<svg'));
     out.perfHintDom = !!(document.getElementById('perfHint') && document.getElementById('btnPerfLow') && document.getElementById('btnPerf2d') && document.getElementById('btnPerfClose'));
+    out.v3Migration = (T.getVersion() === 8 && T.worldview() === 'eco-meadow');
+    T.setPin(''); T.setClassSchedule(true, '0900-0940'); T.setClassTime('0915');
+    document.getElementById('btnClassObserve')?.click();
+    out.noPinObserveBlocked = (T.classStatus().locked === true);
+    T.setPin('4321'); T.setClassSchedule(false, ''); T.setClassTime('');
+    out.seasonSwitch = (T.setSeason('autumn') === 'autumn' && T.setSeason('auto') !== '');
     return out;
   })()`);
 }
@@ -432,6 +439,15 @@ async function runBrowserAudit(port) {
     })()`);
     await new Promise((r) => setTimeout(r, 450));
     await b.shot(`audit_r${ROUND}_settings_class.png`);
+    await b.ev(`(() => {
+      window.__tpTest.closeUi();
+      window.__tpTest.setZone('coop');
+      if (window.__tpTest.setSeason) window.__tpTest.setSeason('autumn');
+      document.getElementById('gAsk')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 2600));
+    await b.shot(`audit_r${ROUND}_daram_autumn.png`);
+    await b.ev(`(() => { if (window.__tpTest.setSeason) window.__tpTest.setSeason('spring'); window.__tpTest.grannyClose?.(); })()`);
 
     await b.ev(`(() => {
       window.__tpTest.setClassSchedule(true, '0900-0940');

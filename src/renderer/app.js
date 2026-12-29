@@ -59,13 +59,26 @@
 
   // ---- 꾸미기 ----
   // 겉모습만 바꾼다. 어떤 수치에도 손대지 않는다 (그래야 돈 쓴 아이가 유리해지지 않는다).
-  function applyDecor() {
+  function detectSeason() {
+    const ov = (state.settings && state.settings.seasonOverride) || 'auto';
+    if (ov === 'spring' || ov === 'summer' || ov === 'autumn' || ov === 'winter') return ov;
+    const m = new Date().getMonth() + 1;
+    if (m >= 3 && m <= 5) return 'spring';
+    if (m >= 6 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
+  }
+  function applySeason() {
+    if (world && world.scenery && world.scenery.setSeason) world.scenery.setSeason(detectSeason());
+  }
+    function applyDecor() {
     const f = state.farm;
     const skin = SHOP.get('coop', f.coopSkin) || SHOP.get('coop', 'red');
     world.setCoopSkin(skin);
     world.setDecos(f.decos);
     const gr = SHOP.get('ground', f.ground) || SHOP.get('ground', 'grass');
-    world.scenery.setGround(gr.near, gr.mid, gr.tuft === undefined ? '#9BDA6E' : gr.tuft, gr.bloom);   // 바닥은 이제 진짜 3D 땅이다
+    world.scenery.setGround(gr.near, gr.mid, gr.tuft === undefined ? '#9BDA6E' : gr.tuft, gr.bloom, gr.id === 'grass');
+    applySeason();
     for (const b of birds) applyHat(b);
   }
   function applyHat(b) {
@@ -270,7 +283,7 @@
   const guideCfg = () => GR.GUIDE[(state.settings || {}).guide] || GR.GUIDE.often;
   // 초상 — npc/granny.png 이 있으면 그걸 쓰고, 없으면 임시 svg 로 떨어진다.
   // (CSP 가 통신을 막고 있어 파일 존재를 미리 확인할 수 없다. img 의 onerror 로 갈아탄다.)
-  const FACE = { normal: 'granny', smile: 'granny_smile', worry: 'granny_worry', proud: 'granny_proud', think: 'granny_think' };
+  const FACE = { normal: 'keeper', smile: 'keeper', worry: 'keeper_worry', proud: 'keeper', think: 'keeper_think' };
   let curMood = 'normal';
   // 눈 깜빡임은 그림이 더 있어야 한다. 없으면 조용히 건너뛴다.
   // (입 움직임도 만들어 봤으나 두 장을 번갈아 쓰는 방식이 어색해서 뺐다.)
@@ -278,17 +291,17 @@
   for (const k of ['blink']) {
     const im = new Image();
     im.onload = () => { extra[k] = true; };
-    im.src = 'npc/granny_' + k + '.png';
+    im.src = 'npc/keeper_' + k + '.webp';
   }
   function frameSrc(kind) {
-    if (kind && curMood === 'normal' && extra[kind]) return 'npc/granny_' + kind + '.png';
-    return 'npc/' + (FACE[curMood] || FACE.normal) + '.png';
+    if (kind && curMood === 'normal' && extra[kind]) return 'npc/keeper_' + kind + '.webp';
+    return 'npc/' + (FACE[curMood] || FACE.normal) + '.webp';
   }
   function setFace(mood) {
     curMood = FACE[mood] ? mood : 'normal';
     const img = $('#gImg'), src = frameSrc(null);
     if (img.getAttribute('src') === src) return;
-    img.onerror = () => { img.onerror = null; img.src = 'npc/granny.svg'; };
+    img.onerror = () => { img.onerror = null; img.src = 'npc/keeper.svg'; };
     img.src = src;
   }
   // 이따금 눈을 깜빡인다 — 정지 그림 한 장 더면 살아 있는 것처럼 보인다.
@@ -333,6 +346,7 @@
     stopTyping();
     box.innerHTML = '';
     card.classList.remove('hidden');
+    document.body.classList.add('grannyOpen');
 
     // 한 글자씩 — 말하고 있다는 느낌이 여기서 나온다. 누르면 바로 다 보인다.
     let i = 0;
@@ -356,7 +370,7 @@
     card.onclick = () => { if (talking) finish(); };
   }
   // 닫으면 글자 찍기도 멈춘다 — 안 그러면 뒤에서 계속 '말하는 중'으로 남아 다른 안내가 뜨지 못한다
-  function grannyHide() { stopTyping(); $('#granny').classList.add('hidden'); }
+  function grannyHide() { stopTyping(); $('#granny').classList.add('hidden'); document.body.classList.remove('grannyOpen'); }
   // 여쭤보기 — 지금 상황에 맞는 조언 한 마디, 그리고 궁금한 것을 골라 물어본다.
   // 아이들이 "할머니와 대화를 할 수 있게 해 줘요" 했다. 인터넷·AI 없이 미리 적어 둔 답이다.
   function askGranny() {
@@ -365,7 +379,7 @@
   }
   function askList() {
     const qs = GR.ASK.filter((q) => !q.when || q.when({ s: state, birds }));
-    grannySay('무엇이 궁금하니?', qs.slice(0, 9).map((q) => ({ label: q.q, fn: () => grannySay(q.a, [{ label: '또 물어볼래요', primary: true, fn: askList }, { label: '고마워요', fn: grannyHide }], 'smile') }))
+    grannySay('무엇이 궁금해요?', qs.slice(0, 9).map((q) => ({ label: q.q, fn: () => grannySay(q.a, [{ label: '또 물어볼래요', primary: true, fn: askList }, { label: '고마워요', fn: grannyHide }], 'smile') }))
       .concat([{ label: '그만 물어볼래요', fn: grannyHide }]), 'think');
   }
   // 말의 내용에 따라 표정이 바뀐다
@@ -405,7 +419,7 @@
       : s.next ? [{ label: '알겠어요', primary: true, fn: () => { stepIdx += 1; showStep(); } }]
       // 시킨 일을 할 때까지 창이 화면을 덮고 있었다 ("할머니가 계속 화면을 가려요"). 닫을 수 있게 한다.
       // 닫으면 안내는 여기서 끝나고, 할 일은 왼쪽 위 미션 카드에 남는다.
-      : [{ label: '나중에 할게요', fn: () => { stepIdx = -1; state.onboarded = true; markDirty(); grannyHide(); toast(state.settings.guide && state.settings.guide !== 'alone' ? '📋 할 일은 왼쪽 위 미션 카드에 있어요' : '👵 모르는 게 있으면 [여쭤보기]를 눌러요', false, 6000); } }]);
+      : [{ label: '나중에 할게요', fn: () => { stepIdx = -1; state.onboarded = true; markDirty(); grannyHide(); toast(state.settings.guide && state.settings.guide !== 'alone' ? '📋 할 일은 왼쪽 위 미션 카드에 있어요' : '🐿️ 궁금한 게 있으면 [여쭤보기]를 눌러요', false, 6000); } }]);
   }
   function checkStep() {
     if (stepIdx < 0) return;
@@ -472,7 +486,7 @@
   function startIntro() {
     $('#granny').classList.remove('choose');
     scene([
-      '어서 오너라. 여기가 우리 농장이란다.',
+      '안녕! 나는 숲지기 다람이에요. 여기가 학교 뒤 작은 생태 숲마당이에요.',
       '오늘부터 이 마당은 네가 돌보는 거야.',
     ], askGuide);
   }
@@ -638,7 +652,7 @@
     if (!n) { toast('🧺 아직 달걀이 없어요. 암탉이 낳으면 여기 모여요', false, 5000); return false; }
     // 할머니가 묻는다. confirm() 은 미리보기·내장 브라우저에서 막히는 일이 있어
     // 버튼을 눌러도 아무 일이 없는 것처럼 보인다.
-    grannySay(`달걀이 ${n}개 모였구나. 장에 내다 팔까?\n🪙 ${n * EGG_PRICE}코인을 받는단다.`,
+    grannySay(`달걀이 ${n}개 모였어요. 장터에 내다 팔까요?\n🪙 ${n * EGG_PRICE}코인을 받아요.`,
       [{ label: '팔게요', primary: true, fn: () => { grannyHide(); doSellEggs(); } },
        { label: '더 모을래요', fn: grannyHide }], 'smile');
     return true;
@@ -781,6 +795,7 @@
       savedNonGardenView = null;
       resize();
     }
+    if ($('#granny') && !$('#granny').classList.contains('hidden') && stepIdx < 0) grannyHide();
     syncZoneTabs();
     renderGardenHud();
     refreshTemp();
@@ -1312,9 +1327,9 @@
       add('flap', 1.1 * T.playful * (d.energy / 100), () => { setAnim(b, 'flap', rand(1.8, 3.2)); if (Math.random() < 0.5) later(b, 800, () => { if (b.anim === 'flap') jump(b, 260); }); });
       const rival = kidsNear.filter((q) => q.d.stage === 'young' && gap2(q, b) < 6)[0];
       if (rival && !d.hurt) add('playhop', 0.7 * T.playful * T.bold, () => {
-        b.sparWith = rival.d.id;
+        b.playWith = rival.d.id;
         goTo(b, rival.x + (b.x < rival.x ? -0.9 : 0.9), 'walk');
-        later(b, 900, () => { if (!eligible(b)) return; setAnim(b, 'playhop', 1.6); jump(b, 230); showIcon(b, '💨', 1400);   // 가슴 부딪치기 놀이 — 학생 화면에는 무기 그림을 쓰지 않는다
+        later(b, 900, () => { if (!eligible(b)) return; setAnim(b, 'playhop', 1.6); jump(b, 230); showIcon(b, '💨', 1400);   // 껑충 뛰기 놀이 — 평화로운 장난 동작
           if (eligible(rival) && ACT.canInterrupt(rival.anim, 'playhop')) { setAnim(rival, 'playhop', 1.6); jump(rival, 230); rival.d.boredom = clamp(rival.d.boredom - 30, 0, 100); }
           b.d.boredom = clamp(b.d.boredom - 30, 0, 100); });
       });
@@ -1375,7 +1390,7 @@
     b.d.lastDust = today(); markDirty();
     if (!state.told.dust && !b.visitor) {
       state.told.dust = now(); markDirty();
-      const line = '저것 보렴, 모래 목욕을 하는구나.\n닭은 물 대신 모래에 몸을 비벼서 깃털 속 먼지와 벌레를 털어 낸단다.\n이틀에 한 번쯤 하니, 가끔 모래밭을 지켜보렴.';
+      const line = '저것 보세요, 모래 목욕을 하고 있어요!\n닭은 물 대신 모래에 몸을 비벼서 깃털 속 먼지를 털어 내요.\n이틀에 한 번쯤 하니 가끔 모래밭을 살펴봐요.';
       setTimeout(() => {
         if ($('#granny').classList.contains('hidden') && !talking && stepIdx < 0) grannySay(line, [{ label: '네!', primary: true, fn: grannyHide }], 'smile');
         else toast('🛁 닭은 물 대신 모래로 목욕해요 — 이틀에 한 번쯤', false, 7000);
@@ -2171,8 +2186,8 @@
         // 닭은 높은 데서 잔다. 어린닭이 되면 그 습성이 나오므로 그때 횟대를 준다.
         state.settings.propHidden = Object.assign({}, state.settings.propHidden, { perch: false });
         layoutHome(); markDirty();
-        later0(() => scene(['이제 높은 데서 자고 싶을 게다. 닭은 원래 나무 위에서 자는 새란다.',
-          '횟대를 놓아 주었으니, 졸리면 올라가 잘 게다.'], grannyHide, 'proud'), 2600);
+        later0(() => scene(['이제 높은 곳에서 자고 싶을 거예요. 닭은 원래 나무 위에서 자는 새예요.',
+          '횟대를 놓아 두었으니 졸리면 올라가 잘 거예요.'], grannyHide, 'proud'), 2600);
       }
       // 단계가 섞이면 먹는 것이 달라진다. 통이 하나면 한쪽은 반드시 틀린 사료를 먹게 된다.
       if ((state.settings.propHidden || {}).feeder2 && birds.some((q) => q !== b && q.d.stage === 'chick')) {
@@ -2180,7 +2195,7 @@
         state.feedType2 = 'grower';
         layoutHome(); markDirty(); renderCoop();
         later0(() => scene([
-          '이젠 먹는 것이 달라진단다. 병아리와 어린닭은 필요한 것이 다르거든.',
+          '이제는 먹는 먹이가 달라져요. 병아리와 어린닭은 필요한 영양이 다르거든요.',
           '통을 하나 더 놓아 주었으니, 파란 통에는 어린닭 사료를 담으렴.',
         ], grannyHide, 'proud'), 5200);
       }
@@ -2192,7 +2207,7 @@
         // 첫 암탉 — 이제 둥지와 바구니가 필요해졌다
         state.settings.propHidden = Object.assign({}, state.settings.propHidden, { nest: false, basket: false });
         layoutHome(); markDirty();
-        later0(() => scene(['알을 낳기 시작할 테니 둥지가 있어야겠구나.', '둥지랑 달걀 바구니를 마당에 놓아 두었단다.'], grannyHide, 'proud'), 2600);
+        later0(() => scene(['알을 낳기 시작할 테니 둥지가 필요해요.', '둥지랑 달걀 바구니를 마당에 놓아 두었어요.'], grannyHide, 'proud'), 2600);
       }
       chapter(4);
       toast(sex === 'f' ? `🐔 ${b.d.name}(이)가 암탉이 됐어요! 이제 알을 낳을 수 있어요` : `🐓 ${b.d.name}(이)가 수탉이 됐어요! 꼬끼오~`, true, 8000); chime();
@@ -2790,7 +2805,7 @@
       if (!drag.moved) {
         const d0 = drag.deco, it = SHOP.get('deco', d0.kind);
         // 할머니가 묻는다 — confirm() 은 내장 브라우저에서 막히면 '아니요'가 되어 버린다
-        grannySay(`${it ? it.icon + ' ' + it.name : '장식'}을(를) 보관함에 넣어 둘까?\n가게에서 언제든 공짜로 다시 꺼내 놓을 수 있단다.`,
+        grannySay(`${it ? it.icon + ' ' + it.name : '장식'}을(를) 보관함에 넣어 둘까요?\n가게에서 언제든 공짜로 다시 꺼낼 수 있어요.`,
           [{ label: '넣어 둘래요', primary: true, fn: () => { grannyHide(); storeDeco(d0.kind, d0.uid); } },
            { label: '그냥 둘래요', fn: grannyHide }], 'think');
       } else toast('📦 자리를 옮겼어요');
@@ -3071,10 +3086,10 @@
     const answer = (i) => {
       dg.soil = (dg.soil || []).concat(item.id); markDirty();
       const right = i === item.a;
-      grannySay(`${right ? '맞았다! 바로 거기를 다시 파 보렴.' : `아쉽구나. 답은 「${item.c[item.a]}」란다.`}\n${item.why}`,
+      grannySay(`${right ? '맞았어요! 바로 거기를 다시 파 보세요.' : `아쉽네요. 답은 「${item.c[item.a]}」예요.`}\n${item.why}`,
         [{ label: right ? '🪱 파 볼래요!' : '계속 파 볼래요', primary: true, fn: () => { grannyHide(); if (right && digToday().found < DIG_MAX) digAt(x, z, true); } }], right ? 'proud' : 'think');
     };
-    grannySay(`흙 속 퀴즈! 맞히면 지렁이가 숨은 곳을 알려 주마.\n${item.q}`, [...order.map((i) => ({ label: item.c[i], fn: () => answer(i) })), { label: '그냥 팔래요', fn: grannyHide }], 'think');
+    grannySay(`흙 속 퀴즈! 맞히면 지렁이가 숨은 곳을 알려 드릴게요.\n${item.q}`, [...order.map((i) => ({ label: item.c[i], fn: () => answer(i) })), { label: '그냥 팔래요', fn: grannyHide }], 'think');
     return item.id;
   }
 
@@ -3082,9 +3097,9 @@
   // 예전에는 늘 "달걀을 팔아 보세요"였다. 병아리로 막 시작한 아이에게는 팔 달걀이 없다.
   function coinWays() {
     const ways = [];
-    if (state.allowance.day !== today() && birds.some((b) => b.d.stage !== 'egg')) ways.push('모든 닭에게 모이와 물을 챙겨 주면 할머니가 용돈을 주세요');
+    if (state.allowance.day !== today() && birds.some((b) => b.d.stage !== 'egg')) ways.push('모든 닭에게 모이와 물을 챙겨 주면 하루 한 번 용돈을 드려요');
     if (dexCount() < dexList().length) ways.push('닭이 무언가 하는 순간 클릭하면 행동 도감이 채워지고 코인이 생겨요');
-    if (QUIZ.READY && quizLeft() > 0) ways.push('할머니 퀴즈를 맞혀 보세요');
+    if (QUIZ.READY && quizLeft() > 0) ways.push('숲지기 퀴즈를 맞혀 보세요');
     if (state.basket > 0) ways.push('달걀 바구니를 눌러 달걀을 팔 수 있어요');
     else if (birds.some((b) => b.d.stage === 'hen')) ways.push('암탉이 알을 낳으면 팔 수 있어요');
     return ways;
@@ -3105,7 +3120,7 @@
   function askQuiz(force) {
     if (!QUIZ.READY && !force) return null;
     const qs = quizToday();
-    if (qs.n >= QUIZ.PER_DAY) { grannySay('오늘 문제는 다 풀었구나. 내일 또 내 주마.', [{ label: '네!', primary: true, fn: grannyHide }], 'smile'); return null; }
+    if (qs.n >= QUIZ.PER_DAY) { grannySay('오늘 문제는 다 풀었어요! 내일 또 재미있는 퀴즈로 만나요.', [{ label: '네!', primary: true, fn: grannyHide }], 'smile'); return null; }
     const allQ = QUIZ.Q.filter((x) => !x.animal || (x.animal === 'pig' && pigSys.on()));   // 돼지 문제는 돼지를 들인 농장에서만
     let pool = allQ.filter((x) => !qs.done.includes(x.id));
     if (!pool.length) { qs.done = []; pool = allQ.slice(); }
@@ -3117,11 +3132,11 @@
       if (right) state.coins += 1;
       markDirty(); renderCoop();
       const more = qs.n < QUIZ.PER_DAY;
-      grannySay(`${right ? '맞았다! 🪙 1코인' : `아쉽구나. 답은 「${item.c[item.a]}」란다.`}\n${item.why}`,
+      grannySay(`${right ? '맞았어요! 🪙 1코인' : `아쉽네요. 답은 「${item.c[item.a]}」예요.`}\n${item.why}`,
         [more ? { label: '다음 문제', primary: true, fn: () => askQuiz(force) } : { label: '내일 또 풀래요', primary: true, fn: grannyHide },
          ...(more ? [{ label: '그만할래요', fn: grannyHide }] : [])], right ? 'proud' : 'think');
     };
-    grannySay(`할머니 퀴즈 (${qs.n + 1}/${QUIZ.PER_DAY})\n${item.q}`, order.map((i) => ({ label: item.c[i], fn: () => answer(i) })), 'think');
+    grannySay(`숲지기 다람의 생태 퀴즈 (${qs.n + 1}/${QUIZ.PER_DAY})\n${item.q}`, order.map((i) => ({ label: item.c[i], fn: () => answer(i) })), 'think');
     return item.id;
   }
 
@@ -3137,23 +3152,23 @@
     if (fresh.length) {
       const items = [].concat(...fresh.map((n) => n.items)).slice(0, 8);
       state.newsSeen = TP.news.latest(); markDirty();
-      grannySay('그동안 새로 생긴 것이 있단다.\n\n' + items.map((x) => '• ' + x).join('\n'), [{ label: '찾아볼게요!', primary: true, fn: grannyHide }], 'smile');
+      grannySay('숲마당에 새로 생긴 소식이 있어요!\n\n' + items.map((x) => '• ' + x).join('\n'), [{ label: '찾아볼게요!', primary: true, fn: grannyHide }], 'smile');
       return;
     }
     if (!t.allowance) {
       t.allowance = now(); markDirty();
-      grannySay('모든 닭에게 모이랑 물을 챙겨 주면, 그날 할머니가 용돈을 주마.\n그 돈으로 벌레도 사고 마당도 꾸밀 수 있단다.', [{ label: '네!', primary: true, fn: grannyHide }], 'smile');
+      grannySay('모든 닭에게 모이와 물을 챙겨 주면, 하루 한 번 용돈을 드려요.\n그 코인으로 벌레도 사고 숲마당도 꾸밀 수 있어요.', [{ label: '네!', primary: true, fn: grannyHide }], 'smile');
       return;
     }
     // 수탉이 처음 생기면 — 수탉이 하는 일을 알려 준다 (수탉이 '할 줄 아는 게 없다'는 편지, 2026-10-13)
     if (!t.rooster && birds.some((b) => b.d.stage === 'rooster' && !b.visitor)) {
       t.rooster = now(); markDirty();
-      grannySay('우리 마당에 수탉이 생겼구나!\n수탉이 있어야 암탉이 낳은 알이 병아리가 된단다.\n\n수탉은 이런 일을 하지.\n1. 꼬끼오 — "여기는 우리 마당이야" 하고 알려요\n2. 망보기 — 다들 먹을 때 고개 들고 지켜요\n3. 꾹꾹 부르기 — 먹이를 찾으면 자기는 안 먹고 식구들을 불러요\n\n(그 순간을 눌러 도감을 채우면 1코인씩!)', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
+      grannySay('우리 숲마당에 수탉이 왔어요!\n수탉이 있어야 암탉이 낳은 알이 병아리가 돼요.\n\n수탉은 이런 일을 해요.\n1. 꼬끼오 — "여기는 우리 마당이야" 하고 알려요\n2. 망보기 — 다들 먹을 때 고개 들고 지켜요\n3. 꾹꾹 부르기 — 먹이를 찾으면 자기는 안 먹고 식구들을 불러요\n\n(그 순간을 눌러 도감을 채우면 1코인씩!)', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
       return;
     }
     if (!t.dex && now() - t.allowance > 3 * 60 * 1000) {
       t.dex = now(); markDirty();
-      grannySay('닭이 무얼 하는지 가만히 보다가, 그 순간 눌러 보렴.\n모래 목욕, 깃털 다듬기, 기지개…… 처음 보는 행동을 찾으면 관찰일지에 적어 두고 1코인을 주마.', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
+      grannySay('닭이 무엇을 하는지 가만히 보다가 그 순간을 눌러 보세요.\n모래 목욕, 깃털 다듬기, 기지개처럼 처음 보는 행동을 찾으면 도감에 적히고 1코인을 받아요.', [{ label: '찾아볼게요', primary: true, fn: grannyHide }], 'smile');
     }
   }
 
@@ -3390,7 +3405,7 @@
     state.chapter = 1; state.onboarded = false; markDirty(); renderCoop(); closePanel();
     $('#gAsk').classList.remove('hidden');
     later0(() => note('start', rt), 900);
-    scene([`${GR.CHAPTERS[1].say}\n이름은 "${d.name}"${josa(d.name, '이라고', '라고')} 불러 두었단다. 마음에 안 들면 바꾸어도 좋아.`],
+    scene([`${GR.CHAPTERS[1].say}\n별명은 "${d.name}"${josa(d.name, '이라고', '라고')} 지어 두었어요. (실명 말고 다른 별명으로 바꿔도 좋아요)`],
       () => { $('#gAsk').classList.remove('hidden'); startSteps(); }, 'proud');
     return true;
   }
@@ -3570,8 +3585,9 @@
     if (!bn) return;
     const st = classStatus();
     bn.classList.toggle('hidden', !st.locked);
+    if (world && world.scenery && world.scenery.setBellRinging) world.scenery.setBellRinging(st.locked);
     if (st.locked && tx) {
-      tx.textContent = `📚 수업 시간이에요(${st.period}교시) · 동물들도 쉬고 있어요 · 다음 쉬는 시간 ${st.nextBreak || ''}`;
+      tx.textContent = `🔔 수업 중(${st.period}교시) · 숲마당도 쉬고 있어요 · 쉬는 시간 ${st.nextBreak || ''}`;
     }
   }
   function activity(e) {
@@ -3674,7 +3690,7 @@
     for (const f of list) {
       if (!force && now() - (farTold[f.key] || 0) < 8 * 60000) continue;
       farTold[f.key] = now();
-      const msg = `👵 ${f.what}이 보온등에서 너무 멀구나. 병아리는 추워서 ${f.key === 'waterer' ? '마시러' : '먹으러'} 가기 힘들단다. ${f.what}을 보온등 곁으로 끌어다 놓아 주렴`;
+      const msg = `🐿️ ${f.what}이 보온등에서 너무 멀어요. 병아리가 추워서 ${f.key === 'waterer' ? '마시러' : '먹으러'} 가기 힘들어해요. ${f.what}을 보온등 곁으로 끌어다 놓아 주세요`;
       toast(msg, true, 12000);
       return msg;
     }
@@ -3760,16 +3776,48 @@
     lower: '0900-0935,0945-1020,1030-1105,1115-1150,1240-1315',
     morning: '0900-0940,0950-1030,1040-1120,1130-1210',
   };
+  function requirePinThen(onFail, onOk, msg) {
+    const hash = state.settings.teacherPinHash || '';
+    if (!hash) { onOk(); return; }
+    askText(msg || '설정을 바꾸려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+      if (!v || !CLS.verifyPin(v.trim(), hash)) {
+        if (onFail) onFail();
+        toast(v ? 'PIN 번호가 맞지 않아요' : '취소했어요', true, 3500);
+        return;
+      }
+      onOk();
+    });
+  }
   if ($('#classPreset')) $('#classPreset').addEventListener('change', (e) => {
+    const prev = state.settings.classPreset || 'elem';
     const key = CLASS_PRESETS[e.target.value] ? e.target.value : 'elem';
-    state.settings.classPreset = key;
-    state.settings.classSchedule = CLS ? CLS.parseSchedule(CLASS_PRESETS[key]) : null;
-    markDirty(); persistSync(); tickRest();
-    toast('시간표 프리셋을 적용했어요', false, 3000);
+    requirePinThen(() => { e.target.value = prev; }, () => {
+      state.settings.classPreset = key;
+      state.settings.classSchedule = CLS ? CLS.parseSchedule(CLASS_PRESETS[key]) : null;
+      markDirty(); persistSync(); tickRest();
+      toast('시간표 프리셋을 적용했어요', false, 3000);
+    }, '시간표를 바꾸려면 교사 4자리 PIN을 입력하세요');
   });
   if ($('#calmRestOn')) $('#calmRestOn').addEventListener('change', (e) => {
-    state.settings.calmRest = e.target.checked;
-    markDirty(); renderCoop(); renderSettings();
+    const next = e.target.checked;
+    if (!next && state.settings.teacherPinHash) {
+      requirePinThen(() => { e.target.checked = true; }, () => {
+        state.settings.calmRest = false;
+        markDirty(); persistSync(); renderCoop(); renderSettings();
+      }, '자연 휴식을 끄려면 교사 4자리 PIN을 입력하세요');
+      return;
+    }
+    state.settings.calmRest = next;
+    markDirty(); persistSync(); renderCoop(); renderSettings();
+  });
+  if ($('#seasonOverride')) $('#seasonOverride').addEventListener('change', (e) => {
+    const prev = state.settings.seasonOverride || 'auto';
+    const next = e.target.value || 'auto';
+    requirePinThen(() => { e.target.value = prev; }, () => {
+      state.settings.seasonOverride = next;
+      markDirty(); persistSync(); applySeason();
+      toast('숲마당 계절 분위기를 바꿨어요', false, 3000);
+    }, '계절 표시를 바꾸려면 교사 4자리 PIN을 입력하세요');
   });
   if ($('#btnSetPin')) $('#btnSetPin').addEventListener('click', () => {
     const saveNewPin = () => {
@@ -3797,13 +3845,7 @@
   if ($('#btnClassObserve')) $('#btnClassObserve').addEventListener('click', () => {
     const hash = state.settings.teacherPinHash || '';
     if (!hash) {
-      askText('아직 교사 PIN이 없어요. 관찰 모드를 열 4자리 숫자 PIN을 새로 정해 주세요', '').then((v) => {
-        if (!v) return;
-        const h = CLS.hashPin(v.trim());
-        if (!h) { toast('숫자 4자리로 입력해 주세요', true, 4000); return; }
-        state.settings.teacherPinHash = h; classObserveTemp = true; markDirty(); tickRest();
-        toast('🔓 선생님 관찰 모드로 잠깐 열었어요', false, 4500);
-      });
+      toast('🔐 아직 교사 PIN이 없어요. 설정에서 선생님이 먼저 4자리 PIN을 정해 주세요', true, 5000);
       return;
     }
     askText('수업 중 관찰 모드를 열려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
@@ -3874,9 +3916,9 @@
   }
   // 오늘 할 일을 다 했다 — 멈출 자리를 알려 준다 (멈출 곳이 없으면 아이들은 계속 무언가를 찾는다)
   function dayDone(pay) {
-    const line = `🪙 오늘 용돈 ${pay}코인이다.\n오늘 할 일은 다 했구나. 닭들은 이제 쉴 테니, 내일 또 보러 오렴.`;
+    const line = `🪙 오늘 용돈 ${pay}코인을 드려요!\n오늘 할 일은 다 했어요. 동물들은 이제 쉬니, 내일 또 만나요.`;
     if ($('#granny').classList.contains('hidden') && !talking && stepIdx < 0) grannySay(line, [{ label: '네!', primary: true, fn: grannyHide }], 'proud');
-    else { toast(`🪙 할머니가 용돈 ${pay}코인을 주셨어요`, false, 7000); toast('✅ 오늘 할 일은 다 했어요. 내일 또 보러 와요', true, 8000); }
+    else { toast(`🪙 숲지기 다람이 용돈 ${pay}코인을 드렸어요`, false, 7000); toast('✅ 오늘 할 일은 다 했어요. 내일 또 보러 와요', true, 8000); }
   }
   const allCaredToday = () => { const mine = birds.filter((b) => !b.visitor && b.d.stage !== 'egg'); return mine.length > 0 && mine.every((b) => ST.caredToday(b.d)) && pigSys.caredToday(); };
   $('#btnChalClose').addEventListener('click', () => $('#chalModal').classList.add('hidden'));
@@ -3949,6 +3991,7 @@
     if ($('#classLockOn')) $('#classLockOn').checked = !!state.settings.classLock;
     if ($('#classPreset')) $('#classPreset').value = state.settings.classPreset || 'elem';
     if ($('#calmRestOn')) $('#calmRestOn').checked = state.settings.calmRest !== false;
+    if ($('#seasonOverride')) $('#seasonOverride').value = state.settings.seasonOverride || 'auto';
     const pinSt = $('#pinStatus'); if (pinSt) { const hasP = !!state.settings.teacherPinHash; pinSt.textContent = hasP ? '🔒 설정됨' : '🔓 미설정'; pinSt.classList.toggle('set', hasP); }
     const cal = !!state.settings.useCalendar;
     $('#useCalendar').checked = cal;
@@ -4000,7 +4043,7 @@
     if (!birds.length) { toast('아직 자랑할 닭이 없어요', false, 5000); return; }
     const t = bragText();
     const done = () => toast('📋 자랑 글을 복사했어요');
-    const fail = () => grannySay('복사가 안 되는구나. 이대로 옮겨 적으렴.',
+    const fail = () => grannySay('복사가 안 되네요. 아래 내용을 그대로 옮겨 적어 보세요.',
       [{ label: '알겠어요', primary: true, fn: grannyHide }], 'think', { code: t });
     try {
       const p = navigator.clipboard && navigator.clipboard.writeText(t);
@@ -4137,7 +4180,7 @@
     if (!code) { toast('아직 데려갈 닭이 없어요', false, 5000); return; }
     const qr = QR.svg(codeUrl(code), 168);
     const shorts = birds.filter((b) => !b.visitor && FC.short(b.d)).map((b) => `  ${b.d.name}  →  ${FC.short(b.d)}`).join('\n');
-    grannySay(`친구 마당에 놀러 보내려면 이 짧은 코드를 불러 주렴.\n${shorts}\n\n내 다른 기기(학교↔집)로 닭을 옮길 때는 아래 긴 코드나 그림을 쓰렴.`,
+    grannySay(`친구 마당에 놀러 보내려면 이 짧은 코드를 알려 주세요.\n${shorts}\n\n다른 기기(학교↔집)로 옮길 때는 아래 긴 코드나 그림을 쓰면 돼요.`,
       [{ label: '복사하기',
          primary: true,
          // 복사는 약속(Promise)으로 끝난다. try/catch 로만 감싸면 실패가 새어 나가
@@ -4212,7 +4255,7 @@
   function receiveCode(r) {
     const names = r.birds.map((b) => b.name).join(', ');
     const pigLine = r.pigs ? `\n돼지 가족 ${r.pigs.list.length}마리도 있구나 (옮겨 오면 돼지도 함께 와요).` : '';
-    grannySay(`코드 속에 ${r.birds.length}마리가 있구나.\n${names}${pigLine}\n\n친구 닭을 놀러 오게 할까?\n아니면 내 닭을 이 기기로 옮겨 올까?`,
+    grannySay(`코드 속에 ${r.birds.length}마리가 있어요.\n${names}${pigLine}\n\n친구 닭을 놀러 오게 할까요?\n아니면 이 기기로 옮겨 올까요?`,
       [{ label: '🐔 놀러 오게 하기', primary: true, fn: () => chooseGuests(r) },
        { label: '📦 내 닭 옮겨 오기', fn: () => confirmMove(r) },
        { label: '그만둘래요', fn: grannyHide }], 'think');
@@ -4226,7 +4269,7 @@
     const mine = birds.filter((b) => !b.visitor).length;
     if (!mine) { grannyHide(); applyFarmCode(r); toast('📦 닭들을 이 기기로 옮겨 왔어요', true, 6000); return; }
     // 되돌릴 수 없는 일이라 한 번 더 묻는다 — confirm() 은 내장 브라우저에서 막히면 '아니요'가 된다
-    grannySay(`지금 마당에 있는 우리 닭 ${mine}마리는 사라지고, 코드 속 ${r.birds.length}마리가 우리 닭이 된단다.\n되돌릴 수 없어. 그래도 할까?\n(친구 닭을 부르려던 거라면 [놀러 오게 하기]를 고르렴)`,
+    grannySay(`지금 마당에 있는 닭 ${mine}마리 대신 코드 속 ${r.birds.length}마리로 바뀝니다.\n되돌릴 수 없어요. 그래도 옮길까요?\n(친구 닭을 부르려면 [놀러 오게 하기]를 골라 주세요)`,
       [{ label: '아니요, 놀러 오게 할래요', primary: true, fn: () => chooseGuests(r) },
        { label: '네, 옮겨 올래요', fn: () => { grannyHide(); applyFarmCode(r); toast('📦 닭들을 이 기기로 옮겨 왔어요', true, 6000); } }], 'worry');
   }
@@ -4237,7 +4280,7 @@
     const v = FC.readShort(t);
     if (!v) { toast('코드가 조금 다른 것 같아요. 한 글자씩 다시 확인해 볼까요? (예: 초코-3F7K)', false, 7000); return 'error'; }
     const n = inviteVisitors([v]);
-    if (n) grannySay(`친구네 ${v.name}(이)가 놀러 왔구나! (${STAGE_KO[v.stage] || ''} · ${v.trait})\n오늘 하루 함께 놀다가 내일 집으로 돌아간단다.${v.stage === 'rooster' ? '\n이 수탉이 머무는 동안은 우리 알에서 병아리가 태어난단다.' : ''}`,
+    if (n) grannySay(`친구네 ${v.name}(이)가 놀러 왔어요! (${STAGE_KO[v.stage] || ''} · ${v.trait})\n오늘 하루 함께 놀다가 내일 돌아가요.${v.stage === 'rooster' ? '\n이 수탉이 머무는 동안은 우리 알에서 병아리가 태어나요.' : ''}`,
       [{ label: '반가워!', primary: true, fn: grannyHide }], 'smile');
     return 'visit';
   }
@@ -4255,7 +4298,7 @@
   $('#btnLetter').addEventListener('click', () => {
     const url = C.LETTER_FORM;
     if (!url) { toast('편지함이 아직 준비되지 않았어요', false, 6000); return; }
-    grannySay('고치고 싶은 것이나 하고 싶은 말이 있으면 적어 보렴.\n\n새 창이 열린단다. 거기 쓴 것은 할머니(만든 사람)에게 가니까,\n이름이나 학교는 적지 않아도 된단다.',
+    grannySay('고치고 싶은 점이나 전하고 싶은 말이 있으면 적어 주세요.\n\n새 창이 열려요. 작성한 글은 개발 선생님께 전달되니,\n이름이나 학교는 적지 마세요.',
       [{ label: '편지 쓰러 가기', primary: true, fn: () => { grannyHide(); if (api.openExternal) api.openExternal(url); else window.open(url, '_blank', 'noopener'); } },
        { label: '다음에요', fn: grannyHide }], 'smile');
   });
@@ -4421,8 +4464,8 @@
         state.backupNagged = today(); markDirty();
         // 앞말과 뒷말을 따로 만든다. 삼항연산자에 문자열을 바로 이어 붙이면
         // 뒷말이 '한 번도 안 챙긴 경우'에만 붙어서, 날짜가 있는 쪽은 이유 없이 한 줄만 뜬다.
-        const head = last ? `저장해 둔 지 ${days}일이 지났구나.` : '우리 농장을 아직 한 번도 챙겨 두지 않았구나.';
-        const tail = '\n\n기기를 바꾸거나 인터넷 기록을 지우면 아이들이 사라진단다.\n설정에서 [파일로 저장]을 눌러 두렴.';
+        const head = last ? `저장해 둔 지 ${days}일이 지났어요.` : '우리 숲마당을 아직 한 번도 백업하지 않았어요.';
+        const tail = '\n\n기기를 바꾸거나 인터넷 기록을 지우면 기록이 사라질 수 있어요.\n설정에서 [파일로 저장]을 눌러 안전하게 보관하세요.';
         afterWelcome(() => grannySay(head + tail,
           [{ label: '지금 저장할게요', primary: true, fn: () => { grannyHide(); openPanel('settings'); } },
            { label: '나중에요', fn: grannyHide }], 'worry'), 5000);
@@ -4434,6 +4477,7 @@
     } else { $('#gAsk').classList.remove('hidden'); if (!birds.length) openPanel('coop'); }
     if (state.lastAttend !== today()) { state.lastAttend = today(); markDirty(); }
     if (GDN) syncGarden();
+      if (state.migratedFromV7) { state.migratedFromV7 = false; markDirty(); afterWelcome(() => grannySay('우리 반 친구들이 돌보던 닭과 돼지들이 학교 뒤 숲마당으로 무사히 이사 왔어요!\n앞으로 수업 종이 울리면 솔바람 종탑과 함께 조용히 쉴 거예요.', [{ label: '반가워요!', primary: true, fn: grannyHide }], 'smile'), 1800); }
     tickRest();
     if (state.lastWormGift !== today()) { state.lastWormGift = today(); state.worms = Math.min(9, (state.worms || 0) + 3); world.setWormCount(state.worms); markDirty(); if (birds.length) setTimeout(() => toast('🪱 오늘의 벌레 3마리가 벌레통에 도착했어요'), 4000); }
     for (const b of birds) decide(b);
@@ -4486,6 +4530,9 @@
     weather() { return { key: wx.key, name: wx.name, room: wx.room, dust: wx.dust, indoor: wx.indoor }; },
     weatherOn(day, klass) { const w = WX.of(day, klass); return w.key; },
     setClass(v) { state.classCode = WX.cleanClass(v); applyWeather(); return { code: state.classCode, wx: wx.key }; },
+    setSeason(sv) { state.settings.seasonOverride = sv || 'auto'; applySeason(); return detectSeason(); },
+    getVersion() { return state.version; },
+    worldview() { return state.worldview || ''; },
     setWeather(key) {
       const k = WX.KINDS[key];
       if (!k) return null;
