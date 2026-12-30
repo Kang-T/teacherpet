@@ -971,7 +971,7 @@
       const before = JSON.stringify(T.talkState());
       T.tellOnce();
       for (let i = 0; i < 100 && !T.grannyButtons().length; i++) await wait(150);
-      ok('업데이트 뒤 들어오면 할머니가 새로 생긴 것을 알려 준다', /새로 생긴/.test(T.grannyText()), T.grannyText().slice(0, 40) + ' · 부르기 전 ' + before);
+      ok('업데이트 뒤 들어오면 숲지기 다람이 새로 생긴 것을 알려 준다', /새로 생긴/.test(T.grannyText()), T.grannyText().slice(0, 40) + ' · 부르기 전 ' + before);
       T.grannyClose();                         // 글이 길어 느린 기기에서는 다 찍히기(단추가 생기기) 전일 수 있다
       await wait(200);
       T.tellOnce();
@@ -1178,7 +1178,7 @@
       ok('여쭤보기에서 궁금한 것을 골라 물을 수 있다', qb.length >= 4 && qb.some((t) => /코인/.test(t)), qb.slice(0, 4).join(' / '));
       T.clickGranny(qb.findIndex((t) => /코인/.test(t)));
       for (let i = 0; i < 100 && !T.grannyButtons().length; i++) await wait(150);
-      ok('할머니가 답해 준다', /용돈/.test(T.grannyText()), T.grannyText().slice(0, 40));
+      ok('숲지기 다람이 답해 준다', /용돈/.test(T.grannyText()), T.grannyText().slice(0, 40));
       T.grannyClose();
       // 깃털 놀이 — 코인 없이, 지치면 끝난다
       const kid = T.addBird('chick', '깃털이'); T.place(kid, -2, -9); T.holdStill(kid, 1);
@@ -1359,12 +1359,12 @@
       ok('기본 배치에서 모이통·물통이 보온등 가장자리 안에 있다 (실제 육추 공간처럼)', dF < R && dW < R, `보온등 반경 ${R} · 모이통 ${dF} · 물통 ${dW}`);
       const cks = D.birds().filter((b) => T.stateOf(b.name).stage === 'chick').map((b) => b.name);
       for (const n of cks) { D.set(n, 'hunger', 30); D.set(n, 'thirst', 30); }
-      ok('가까이 있으면 할머니가 옮기라고 하지 않는다', T.farSupplies().length === 0, JSON.stringify(T.farSupplies()));
+      ok('가까이 있으면 숲지기 다람이 옮기라고 하지 않는다', T.farSupplies().length === 0, JSON.stringify(T.farSupplies()));
       const w = D.world();
       T.movePropTo('waterer', w.xMax - 3, -4);
       const far = T.farSupplies();
       const msg = T.tellFar();
-      ok('물통을 멀리 두면 병아리가 목마를 때 할머니가 옮기라고 알려 준다', far.includes('waterer') && /물통을 보온등 곁으로/.test(msg || ''), msg || JSON.stringify(far));
+      ok('물통을 멀리 두면 병아리가 목마를 때 숲지기 다람이 옮기라고 알려 준다', far.includes('waterer') && /물통을 보온등 곁으로/.test(msg || ''), msg || JSON.stringify(far));
       document.querySelector('#btnResetProps').click();
       await wait(200);
       for (const n of cks) { D.set(n, 'hunger', 80); D.set(n, 'thirst', 80); }
@@ -1412,11 +1412,11 @@
       }
       // 글 전체는 원본(app.js)에 있다. 여기서는 '수탉이 생기면 말을 꺼내는가'와 '한 번만인가'를 본다.
       // (CI 에서 끝 글자까지 기다리는 사이 다른 창이 할머니 말을 닫아 버리는 일이 있었다)
-      ok('수탉이 생기면 할머니가 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && !!T.told().rooster, said.slice(0, 40));
+      ok('수탉이 생기면 숲지기 다람이 수탉이 하는 일을 알려 준다 (알이 병아리가 되는 까닭 포함)', /수탉이 있어야/.test(said) && !!T.told().rooster, said.slice(0, 40));
       T.grannyClose(); await wait(200);
       T.tellOnceNow(); await wait(1500);
       const gOpen = !document.querySelector('#granny').classList.contains('hidden');   // 닫힌 창에도 지난 글은 남아 있다
-      ok('수탉 안내는 한 번만 한다', !(gOpen && /수탉이 있어야/.test(T.grannyText())), gOpen ? T.grannyText().slice(0, 30) : '할머니 창 닫힘');
+      ok('수탉 안내는 한 번만 한다', !(gOpen && /수탉이 있어야/.test(T.grannyText())), gOpen ? T.grannyText().slice(0, 30) : '숲지기 다람 창 닫힘');
       T.grannyClose();
     }
 

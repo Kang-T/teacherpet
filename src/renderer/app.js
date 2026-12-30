@@ -119,13 +119,16 @@
   const world = window.TP_WORLD.create($('#stageHost'));
   const canvas = world.renderer.domElement;
   let W = innerWidth, H = innerHeight;
+
+  let currentZone = 'coop';
+  let savedNonGardenView = null;
   const XMARGIN = 1.2; // 화면 가장자리 여유(유닛)
   function resize() {
     if (innerWidth < 2 || innerHeight < 2) return;   // 숨겨진 탭·회전 중에는 건드리지 않는다
     W = innerWidth; H = innerHeight;
-    const baseZoom = (typeof currentZone !== 'undefined' && currentZone === 'garden') ? 1.95 : (state.settings.zoom ?? 1);
-    world.view.zoom = clamp(baseZoom, 0.6, 2.4);
-    const baseElev = (typeof currentZone !== 'undefined' && currentZone === 'garden') ? 19.5 : (state.settings.elev ?? 16.5);
+    const baseZoom = currentZone === 'garden' ? 2.45 : (state.settings.zoom ?? 1);
+    world.view.zoom = clamp(baseZoom, 0.6, 2.8);
+    const baseElev = currentZone === 'garden' ? 26.5 : (state.settings.elev ?? 16.5);
     world.view.elev = clamp(baseElev, 15, 55);
     world.fit(W, H);
     layoutHome();
@@ -154,8 +157,8 @@
     // 모래 목욕터는 구석. 아이가 "여기가 자는 곳, 여기가 먹는 곳"으로 읽을 수 있게.
     const def = {
       coop: { x: bx(2.6), z: bz(0.08) }, nest: { x: bx(8.6), z: bz(0.14) }, lamp: { x: bx(6.4), z: bz(0.52) },
-      basket: { x: bx(12.4), z: bz(0.11) },                // 달걀은 둥지에서 나온다 — 바구니도 그 옆에
-      perch: { x: bx(17.2), z: bz(0.18) },
+      basket: { x: bx(10.2), z: bz(0.36) },                // 달걀은 둥지에서 나온다 — 바구니도 그 옆에
+      perch: { x: bx(16.2), z: bz(0.16) },
       // 병아리 모이통(빨강)·물통은 보온등 가장자리 안에 — 실제 육추 공간처럼. 멀면 병아리가 추워서 먹으러 가기 힘들다.
       // 파란 통(중병아리 이상)은 조금 떨어져 있어도 된다.
       feeder: { x: bx(9.0), z: bz(0.60) }, feeder2: { x: bx(14.4), z: bz(0.76) },
@@ -185,7 +188,7 @@
   // 둥지(품는다)·모래밭(들어가 목욕한다)·횟대(올라탄다)는 닭이 겹쳐야 하는 물건이라 0 이다.
   const PROP_SOLID = {
     coop: 1.65, nest: 0, feeder: 1.02, feeder2: 1.02, waterer: 0.96,
-    basket: 0.72, wormbucket: 0.64, lamp: 0.42, dustpit: 0, perch: 0, trough: 1.1, wallow: 0,
+    basket: 0.72, wormbucket: 0.64, lamp: 0.68, dustpit: 0, perch: 0, trough: 1.1, wallow: 0,
     pigsty: 0, garden: 1.5,
   };
   // 마당 장식의 몸통 — [반지름, 가로 반길이]. 가로 반길이가 있으면 원이 아니라 막대(울타리·벤치)로 막는다.
@@ -220,18 +223,47 @@
   }
   // 걷고 난 바로 뒤에도 장식 밖으로 — 느린 기기는 한 프레임에 크게 움직여서, 밀어낸 다음 걸음이 다시 파고든다
   function keepOut(b) {
-    if (b.carrying || b.inCoop || b.y > 0.3) return;
+    if (b.carrying || b.inCoop || b.anim === 'roost' || b.anim === 'goperch' || b.anim === 'gocoop' || b.anim === 'goroof') return;
+    const bRad = { chick: 0.42, young: 0.62, hen: 0.78, rooster: 0.88 }[b.d.stage] || 0.55;
     for (const sh of decoShapes()) {
       const rr = sh.r + height(b) * 0.16;
       const o = outOfDeco(sh, b.x, b.z, rr - 0.08);
       if (o) { b.x = clamp(o.x, world.xMin + XMARGIN, world.xMax - XMARGIN); b.z = clampZ(o.z); }
     }
-    if ((b.anim === 'idle' || b.anim === 'sleep' || b.anim === 'preen' || b.anim === 'sit') && propVisible('dustpit')) {
-      const dp = home().dustpit;
+    if (b.d.stage !== 'egg' && b.anim !== 'dustbath' && b.anim !== 'godust' && propVisible('dustpit')) {
+      const dp = home().dustpit, hx = 2.48 + bRad, hz = 1.62 + bRad;
       const dx = b.x - dp.x, dz = b.z - dp.z;
-      if (Math.abs(dx) < 2.48 && Math.abs(dz) < 1.56) {
-        if (2.48 - Math.abs(dx) < 1.56 - Math.abs(dz)) b.x = clamp(dp.x + (dx >= 0 ? 2.52 : -2.52), world.xMin + XMARGIN, world.xMax - XMARGIN);
-        else b.z = clampZ(dp.z + (dz >= 0 ? 1.60 : -1.60));
+      const deepIn = Math.abs(dx) < 2.15 && Math.abs(dz) < 1.25;
+      if (!deepIn && Math.abs(dx) < hx && Math.abs(dz) < hz) {
+        const ox = hx - Math.abs(dx), oz = hz - Math.abs(dz);
+        if (ox < oz) b.x = clamp(b.x + (dx >= 0 ? 1 : -1) * Math.min(0.22, ox + 0.04), world.xMin + XMARGIN, world.xMax - XMARGIN);
+        else b.z = clampZ(b.z + (dz >= 0 ? 1 : -1) * Math.min(0.22, oz + 0.04));
+      }
+    }
+    if (b.d.stage !== 'egg' && b.anim !== 'goperch' && b.anim !== 'roost' && propVisible('perch')) {
+      const pc = home().perch, pr = 0.45 + bRad;
+      for (const sx of [-1.5, 1.5]) {
+        const dxp = b.x - (pc.x + sx), dzp = b.z - pc.z, dp2 = Math.hypot(dxp, dzp);
+        if (dp2 < pr && dp2 > 0.001) { b.x = clamp(pc.x + sx + (dxp / dp2) * (pr + 0.03), world.xMin + XMARGIN, world.xMax - XMARGIN); b.z = clampZ(pc.z + (dzp / dp2) * (pr + 0.03)); }
+      }
+    }
+    if ((b.d.stage === 'hen' || b.d.stage === 'rooster' || b.d.stage === 'young') && propVisible('lamp')) {
+      const lp = home().lamp, lr = 1.05 + bRad * 0.45;
+      const dxl = b.x - lp.x, dzl = (b.z - lp.z) * 1.25, dl = Math.hypot(dxl, dzl);
+      if (dl < lr && dl > 0.001) { b.x = clamp(lp.x + (dxl / dl) * (lr + 0.04), world.xMin + XMARGIN, world.xMax - XMARGIN); b.z = clampZ(lp.z + (dzl / dl) * (lr + 0.04) / 1.25); }
+    }
+    const skipSep = (q) => !q || q.carrying || q.inCoop || q.y > 0.3 || q.d.stage === 'egg' || q.anim === 'huddle' || q.anim === 'gohuddle' || q.anim === 'brood' || q.anim === 'nuzzle' || q.anim === 'playhop';
+    if (!skipSep(b)) {
+      for (const o of birds) {
+        if (o === b || skipSep(o)) continue;
+        const oRad = { chick: 0.42, young: 0.62, hen: 0.78, rooster: 0.88 }[o.d.stage] || 0.55;
+        const dxb = b.x - o.x, dzb = b.z - o.z, db = Math.hypot(dxb, dzb), minD = bRad + oRad;
+        if (db < minD) {
+          const nx = db > 0.001 ? dxb / db : 1, nz = db > 0.001 ? dzb / db : 0;
+          const push = (minD - db) * 0.45;
+          b.x = clamp(b.x + nx * push, world.xMin + XMARGIN, world.xMax - XMARGIN);
+          b.z = clampZ(b.z + nz * push);
+        }
       }
     }
   }
@@ -244,7 +276,7 @@
     if (shotBusy) return;
     const key = b.d.stage + '|' + (b.d.sex || '');
     if (b.thumbKey === key && now() - (b.thumbAt || 0) < 60000) return;
-    if (!visible || b.inCoop) return;
+    if (!visible || b.inCoop || currentZone !== 'coop') return;
     const pt = world.project(b.x, height(b) * 0.55, b.z);
     if (!pt || pt.x < 40 || pt.x > world.W - 40 || pt.y < 40 || pt.y > world.H - 40) return;
     shotBusy = true;
@@ -264,26 +296,28 @@
     if (!b || !b.d) return;
     if (once && JR.has(state, kind, b.d.id)) return;
     let photo = null;
-    try {
-      const pt = world.project(b.x, height(b) * 0.55, b.z);
-      const inside = pt && pt.x > 30 && pt.x < world.W - 30 && pt.y > 30 && pt.y < world.H - 30;
-      const cx = inside ? pt.x : world.W / 2, cy = inside ? pt.y : world.H * 0.6;
-      // 사진은 '그리기 직후'에만 찍을 수 있는데, 탭이 숨겨져 있으면 그리기가 멈춘다.
-      // 그때 기다리기만 하면 기록이 통째로 날아간다. 사진은 포기하되 기록은 반드시 남긴다.
-      photo = await Promise.race([
-        world.capture(cx, cy, 200, 130),
-        new Promise((r) => setTimeout(() => r(null), 1500)),
-      ]);
-    } catch (e) { /* 사진은 없어도 기록은 남는다 */ }
+    const uiClear = $('#panel').classList.contains('hidden') && $('#journalModal').classList.contains('hidden') && $('#shopModal').classList.contains('hidden');
+    if (currentZone === 'coop' && visible && !b.inCoop && uiClear) {
+      try {
+        const pt = world.project(b.x, height(b) * 0.55, b.z);
+        const inside = pt && pt.x > 40 && pt.x < world.W - 40 && pt.y > 40 && pt.y < world.H - 40;
+        if (inside) {
+          photo = await Promise.race([
+            world.capture(pt.x, pt.y, 200, 130),
+            new Promise((r) => setTimeout(() => r(null), 1500)),
+          ]);
+        }
+      } catch (e) { /* 사진은 없어도 기록은 남는다 */ }
+    }
     if (JR.record(state, kind, b, photo)) markDirty();
   }
 
-  // ══════════ 할머니 ══════════
+  // ══════════ 숲지기 다람 ══════════
   // 잔소리하지 않고, 실패를 나무라지 않는다. 물어보면 알려주고, 아니면 곁에 있을 뿐이다.
   const guideCfg = () => GR.GUIDE[(state.settings || {}).guide] || GR.GUIDE.often;
-  // 초상 — npc/granny.png 이 있으면 그걸 쓰고, 없으면 임시 svg 로 떨어진다.
+  // 초상 — npc/keeper.webp 가 있으면 그걸 쓰고, 없으면 임시 keeper.svg 로 떨어진다.
   // (CSP 가 통신을 막고 있어 파일 존재를 미리 확인할 수 없다. img 의 onerror 로 갈아탄다.)
-  const FACE = { normal: 'keeper', smile: 'keeper', worry: 'keeper_worry', proud: 'keeper', think: 'keeper_think' };
+  const FACE = { normal: 'keeper', smile: 'keeper_smile', worry: 'keeper_worry', proud: 'keeper_proud', think: 'keeper_think' };
   let curMood = 'normal';
   // 눈 깜빡임은 그림이 더 있어야 한다. 없으면 조용히 건너뛴다.
   // (입 움직임도 만들어 봤으나 두 장을 번갈아 쓰는 방식이 어색해서 뺐다.)
@@ -347,6 +381,8 @@
     box.innerHTML = '';
     card.classList.remove('hidden');
     document.body.classList.add('grannyOpen');
+    syncGrannyGap();
+    requestAnimationFrame(syncGrannyGap);
 
     // 한 글자씩 — 말하고 있다는 느낌이 여기서 나온다. 누르면 바로 다 보인다.
     let i = 0;
@@ -361,6 +397,7 @@
         el.addEventListener('click', b.fn);
         box.appendChild(el);
       }
+      requestAnimationFrame(syncGrannyGap);
     };
     typeTimer = setInterval(() => {
       i += 1;
@@ -370,11 +407,27 @@
     card.onclick = () => { if (talking) finish(); };
   }
   // 닫으면 글자 찍기도 멈춘다 — 안 그러면 뒤에서 계속 '말하는 중'으로 남아 다른 안내가 뜨지 못한다
+  function syncGrannyGap() {
+    const card = $('#granny');
+    if (!card || card.classList.contains('hidden')) return;
+    const h = card.getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--granny-h', Math.max(176, Math.ceil(h)) + 'px');
+  }
+  addEventListener('resize', () => { if (document.body.classList.contains('grannyOpen')) syncGrannyGap(); });
   function grannyHide() { stopTyping(); $('#granny').classList.add('hidden'); document.body.classList.remove('grannyOpen'); }
   // 여쭤보기 — 지금 상황에 맞는 조언 한 마디, 그리고 궁금한 것을 골라 물어본다.
-  // 아이들이 "할머니와 대화를 할 수 있게 해 줘요" 했다. 인터넷·AI 없이 미리 적어 둔 답이다.
+  // 아이들이 "숲지기 다람과 대화하고 싶어요" 해서 넣은 오프라인 안내다. 인터넷·AI 없이 미리 적어 둔 답이다.
+  function gardenAdvice() {
+    if (!GDN) return null;
+    const gm = GDN.summary(state, today());
+    if (gm.canHarvest) return '퇴비 텃밭의 채소가 탐스럽게 다 자랐어요! 아래 [수확하기]를 눌러 닭과 돼지에게 줄 맛있는 간식을 거둬 보세요.';
+    if (gm.canTend && gm.compost > 0) return `퇴비가 ${gm.compost}개 모여 있어요. [퇴비·물 주기]를 눌러 흙에 영양을 주면 채소가 쑥쑥 자라요.`;
+    if (gm.canTend) return '오늘 아직 텃밭을 돌보지 않았어요. [퇴비·물 주기]를 눌러 촉촉하게 가꿔 주세요.';
+    if (gm.veggies > 0) return `신선한 채소 ${gm.veggies}개가 바구니에 있어요. [간식 주기]로 동물 친구들에게 나눠 줄 수 있어요.`;
+    return '오늘 텃밭 돌봄을 마쳤어요! 닭장이나 돼지 우리에서 똥을 치우면 퇴비가 더 모여 텃밭이 빨리 자라요.';
+  }
   function askGranny() {
-    const line = GR.advise(state, birds, HYG, (d) => ST.caredToday(d));
+    const line = (currentZone === 'garden' && gardenAdvice()) || GR.advise(state, birds, HYG, (d) => ST.caredToday(d));
     grannySay(line, [{ label: '궁금한 게 있어요', primary: true, fn: askList }, { label: '알겠어요', fn: grannyHide }], adviceMood(line));
   }
   function askList() {
@@ -383,8 +436,8 @@
       .concat([{ label: '그만 물어볼래요', fn: grannyHide }]), 'think');
   }
   // 말의 내용에 따라 표정이 바뀐다
-  const adviceMood = (line) => (/별일 없|잘했|고맙/.test(line) ? 'smile' : /아파|다쳤|비었|심하/.test(line) ? 'worry' : 'think');
-  // 할머니가 먼저 말을 거는 건 '자주 여쭤볼래요'를 고른 아이에게만
+  const adviceMood = (line) => (/별일 없|잘했|고맙/.test(line) ? 'smile' : /아파|다쳤|비었|심하|추울|추워|웅크리/.test(line) ? 'worry' : 'think');
+  // 숲지기 다람이 먼저 말을 거는 건 '자주 여쭤볼래요'를 고른 아이에게만
   function nudge() {
     if (!guideCfg().nudge) return;
     if (resting()) return;                          // 아무도 안 보고 있다 — 말을 걸지 않는다
@@ -503,14 +556,14 @@
         // (예전에는 그냥 giveFirstChick 을 불렀고, 그 함수는 닭이 있으면 조용히 되돌아가
         //  '네'를 눌러도 아무 일도 일어나지 않는 막다른 길이 됐다)
         state.onboarded = true; markDirty();
-        scene(['그래. 그럼 우리 아이들을 보러 가자꾸나.'],
+        scene(['좋아요! 그럼 우리 숲마당 친구들을 만나러 가요.'],
           () => { grannyHide(); $('#gAsk').classList.remove('hidden'); startSteps(); }, 'smile');
         return;
       }
       giveFirstChick();
     };
     $('#granny').classList.add('choose');
-    grannySay('그런데 말이다 — 내가 옆에서 얼마나 거들어 줄까?',
+    grannySay('숲지기 다람이 옆에서 얼마나 자주 도와드릴까요?',
       Object.keys(GR.GUIDE).map((k) => ({ label: GR.GUIDE[k].label, sub: GR.GUIDE[k].desc, primary: k === 'often', fn: () => pickGuide(k) })));
   }
 
@@ -673,10 +726,22 @@
   }
   // 화면 안에서 묻는다. prompt() 는 미리보기·내장 브라우저에서 막히는 일이 있고,
   // 막히면 null 이 돌아와 '눌러도 아무 일이 없는' 것처럼 보인다.
-  function askText(question, initial) {
+  function askText(question, initial, opts) {
     return new Promise((res) => {
-      const box = $('#askModal'), inp = $('#askInput');
+      const box = $('#askModal'), inp = $('#askInput'), hEl = $('#askHint');
+      const hint = typeof opts === 'string' ? opts : (opts && opts.hint) || '';
+      const maxLen = typeof opts === 'object' && opts && opts.maxLength ? opts.maxLength : 120;
+      const inpType = typeof opts === 'object' && opts && opts.type ? opts.type : 'text';
+      const inpMode = typeof opts === 'object' && opts && opts.inputMode ? opts.inputMode : '';
       $('#askQ').textContent = question;
+      if (hEl) {
+        hEl.textContent = hint;
+        hEl.classList.toggle('hidden', !hint);
+      }
+      inp.type = inpType;
+      inp.inputMode = inpMode;
+      inp.autocomplete = inpType === 'password' ? 'one-time-code' : 'off';
+      inp.maxLength = maxLen;
       inp.value = initial === undefined || initial === null ? '' : String(initial);
       box.classList.remove('hidden');
       setTimeout(() => { inp.focus(); inp.select(); }, 30);
@@ -740,7 +805,7 @@
     if (sp) return { x: sp.x + rand(-0.5, 0.5), z: clampZ(sp.z + rand(-0.4, 0.4)) };
     const ws = warmSpot(); return ws ? { x: ws.x + rand(-0.9, 0.9), z: ws.z + rand(-0.6, 0.6) } : null;
   }
-  function warmSpot() { if (!propVisible('lamp')) return null; const L = home().lamp; const f = home().flip ? -1 : 1; return { x: L.x + 1.2 * f, z: L.z }; }
+  function warmSpot() { if (!propVisible('lamp')) return null; const L = home().lamp; const f = home().flip ? -1 : 1; return { x: L.x + 1.2 * f, z: clampZ(L.z + 0.42) }; }
   HYG.init(world, () => ({ min: world.xMin + XMARGIN, max: world.xMax - XMARGIN }));
   // 모이통 둘·물통·바구니의 겉모습을 한 번에 맞춘다 (호출부가 흩어져 있어 한 곳으로 모았다)
   const syncSupplies = () => world.setSupplies(state.feed, state.water, state.basket, state.feed2);
@@ -766,8 +831,6 @@
     renderGardenHud();
     updateZoneDots();
   }
-  let currentZone = 'coop';
-  let savedNonGardenView = null;
   function syncZoneTabs() {
     const pOn = !!(state.pigs && state.pigs.on);
     const tabs = $$('#zoneTabs .zoneBtn');
@@ -787,8 +850,8 @@
     const hm = home();
     if (next === 'garden' && prev !== 'garden' && world.view && hm.garden) {
       savedNonGardenView = { zoom: world.view.zoom, elev: world.view.elev, tx: world.view.tx, tz: world.view.tz };
-      world.view.zoom = 1.78; world.view.elev = 19.5;
-      world.view.tx = hm.garden.x; world.view.tz = hm.garden.z - 0.6;
+      world.view.zoom = 2.45; world.view.elev = 26.5;
+      world.view.tx = hm.garden.x; world.view.tz = hm.garden.z + 0.35;
       resize();
     } else if (next !== 'garden' && prev === 'garden' && savedNonGardenView && world.view) {
       Object.assign(world.view, savedNonGardenView);
@@ -827,7 +890,7 @@
   $$('#zoneTabs .zoneBtn').forEach((btn) => btn.addEventListener('click', () => {
     if (panel && !panel.classList.contains('hidden')) closePanel();
     if ($('#toasts')) $('#toasts').innerHTML = '';
-    if ($('#granny')) $('#granny').classList.add('hidden');
+    grannyHide();
     setZone(btn.dataset.zone);
   }));
   if ($('#ghBtnTend')) $('#ghBtnTend').addEventListener('click', () => {
@@ -1192,10 +1255,16 @@
     // 한 번도 안 해 본 닭은 첫 목욕을 일찍 한다 — 병아리 한 마리만 키우면 끝내 못 본다는 편지가 왔다 (2026-10-03).
     const dustGap = d.lastDust ? U.daysBetween(d.lastDust, today()) : 99;
     const dirty = Math.max(0, 70 - (d.clean ?? 85)) / 70;         // 더러울수록 하고 싶어진다
-    add('dustbath', wx.dust * (dustGap >= 2 ? 1.2 : 0.05) * (1 + dirty * 2.2) * T.tidy * ({ chick: 0.45, young: 0.8, hen: 1.3, rooster: 1 }[d.stage] || 1) * (1 + (b.dustUrge || 0)) * (d.stress > 50 ? 0.2 : 1) * (!d.lastDust && !b.visitor && propVisible('dustpit') ? 4 : 1), () => {
-      if (propVisible('dustpit') && gapTo(b, hm.dustpit.x, hm.dustpit.z) > 1.6) goTo(b, hm.dustpit.x + rand(-1.2, 1.2), 'godust', hm.dustpit.z + rand(-0.5, 0.5));
-      else startDustBath(b);
-    });
+    const dustUsers = birds.filter((q) => q !== b && (q.anim === 'dustbath' || q.anim === 'godust'));
+    if (dustUsers.length === 0) {
+      add('dustbath', wx.dust * (dustGap >= 2 ? 1.2 : 0.05) * (1 + dirty * 2.2) * T.tidy * ({ chick: 0.45, young: 0.8, hen: 1.3, rooster: 1 }[d.stage] || 1) * (1 + (b.dustUrge || 0)) * (d.stress > 50 ? 0.2 : 1) * (!d.lastDust && !b.visitor && propVisible('dustpit') ? 4 : 1), () => {
+        if (propVisible('dustpit')) {
+          const sx = hm.dustpit.x + rand(-0.45, 0.45), sz = hm.dustpit.z + rand(-0.14, 0.14);
+          if (gapTo(b, sx, sz) > 0.35) goTo(b, sx, 'godust', sz);
+          else startDustBath(b);
+        } else startDustBath(b);
+      });
+    }
     // 햇볕 쬐기 — 끝나면 반드시 깃털 다듬기로 이어진다
     add('sunbathe', 0.35 * wx.dust * T.tidy * (M.valence > -0.2 ? 1 : 0.2), () => setAnim(b, 'sunbathe', rand(5, 9)));
     // 편안함 행동
@@ -1385,13 +1454,15 @@
   function startDustBath(b) {
     note('firstDust', b, true);
     b.targetX = null; b.inCoop = false; setVisible(b, true);
+    if (propVisible('dustpit')) { const dp = home().dustpit; b.x = clamp(b.x, dp.x - 0.95, dp.x + 0.95); b.z = clampZ(clamp(b.z, dp.z - 0.30, dp.z + 0.30)); }
     b.dustPhase = 0; b.dustT = 0;
     setAnim(b, 'dustbath', DUST_SEC + 1);
     b.d.lastDust = today(); markDirty();
     if (!state.told.dust && !b.visitor) {
-      state.told.dust = now(); markDirty();
       const line = '저것 보세요, 모래 목욕을 하고 있어요!\n닭은 물 대신 모래에 몸을 비벼서 깃털 속 먼지를 털어 내요.\n이틀에 한 번쯤 하니 가끔 모래밭을 살펴봐요.';
       setTimeout(() => {
+        if (currentZone !== 'coop' || state.told.dust) return;
+        state.told.dust = now(); markDirty();
         if ($('#granny').classList.contains('hidden') && !talking && stepIdx < 0) grannySay(line, [{ label: '네!', primary: true, fn: grannyHide }], 'smile');
         else toast('🛁 닭은 물 대신 모래로 목욕해요 — 이틀에 한 번쯤', false, 7000);
       }, 1800);
@@ -1665,7 +1736,7 @@
   }
   function promptRenamePig(id) {
     const q = pigSys.summary().list.find((x) => x.id === id); if (!q) return;
-    askText('돼지의 새 이름을 정해 주세요\n(사람 이름은 피해 주세요)', q.name).then((nm) => {
+    askText('돼지의 새 이름을 정해 주세요', q.name, { hint: '🔒 실명·학교·전화번호 대신 귀여운 동물 별명만 적어요 (최대 12자)', maxLength: 12 }).then((nm) => {
       if (nm && nm.trim() && pigSys.rename(q.id, nm.trim().slice(0, 12))) renderCoop();
     });
   }
@@ -2463,7 +2534,8 @@
       m.model.update(dt, { anim, moving, dir: b.dir, heading: b.heading, jumpY: b.y, lookTarget: b.look, curious: true, wobble: b.f === 1, hatch: b.hatching || 0, phase: b.dustPhase || 0, holdWorm: !!(worm && worm.carrier === b.d.id), sick: !!b.d.sick, hurt: !!b.d.hurt, dull: Math.max(0, (C.CLEAN.dullBelow - (b.d.clean ?? 85)) / C.CLEAN.dullBelow), speed: (b.anim === 'chase' || b.fleeing) ? 2.2 : b.dashing ? 2.0 : 1, mood: b.d.stage === 'egg' ? null : moodOf(b) });
       if (b.f === 1 && b.d.stage === 'egg' && t > (b.wobbleUntil || 0)) b.f = 0;
       // 오버레이(아이콘·이름표) 위치
-      const top = world.project(b.x, height(b) + b.y + 0.2, b.z);
+      const iconLift = b.d.stage === 'rooster' ? 0.56 : (b.d.stage === 'hen' ? 0.44 : 0.34);
+      const top = world.project(b.x, height(b) + b.y + iconLift, b.z);
       b.box = m.holder.visible ? { top: top.y, x: top.x } : null;
       if (sleepingNow && b.anim === 'sleep' && !(b.icon && now() < b.iconUntil)) showIcon(b, '💤', 3000);
       const showIconNow = b.icon && now() < b.iconUntil && m.holder.visible;
@@ -3305,7 +3377,7 @@
   function onBirdCardClick(b, e) {
     const act = e.target.dataset && e.target.dataset.act; selectedId = b.d.id;
     if (act === 'brood') { broodTick(b); b.f = 1; b.wobbleUntil = performance.now() / 1000 + 1; setAnim(b, 'egg', 1.5); showIcon(b, '✨'); }
-    else if (act === 'rename') askText('새 이름을 정해 주세요\n(사람 이름은 피해 주세요 — 친구에게 닭 코드를 주면 닭 이름이 보여요)', b.d.name).then((nm) => { if (nm && nm.trim()) { b.d.name = nm.trim().slice(0, 12); markDirty(); renderCoop(); } });
+    else if (act === 'rename') askText('닭의 새 이름을 정해 주세요', b.d.name, { hint: '🔒 실명·전화번호 대신 동물 별명만 적어요 (최대 12자 · 코드 공유 시 별명 표시)', maxLength: 12 }).then((nm) => { if (nm && nm.trim()) { b.d.name = nm.trim().slice(0, 12); markDirty(); renderCoop(); } });
     else if (act === 'find') { b.inCoop = false; setVisible(b, true); if (b.d.stage !== 'egg') jump(b, 300); followBird(b); closePanel(); }
     else if (act === 'hat') { openShop('hat', b); return; }
     else if (act === 'release') { if (e.target.dataset.confirm) depart(b, 'retire'); else { e.target.dataset.confirm = '1'; e.target.textContent = '정말요? 한 번 더'; return; } }
@@ -3318,7 +3390,7 @@
     shotFor(b);
     const days = Math.max(1, Math.ceil((now() - b.d.born) / 86400000));
     const broodedToday = b.d.stage === 'egg' && ST.caredToday(b.d);
-    const safeThumb = typeof b.thumb === 'string' && b.thumb.startsWith('data:image/') ? esc(b.thumb) : '';
+    const safeThumb = typeof b.thumb === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(b.thumb) ? esc(b.thumb) : '';
     const momName = esc((birds.find((h) => h.d.id === b.d.momId) || {}).d?.name || '떠남');
     card.innerHTML = `<div class="head"><span class="name">${esc(b.d.name)}</span><button class="iconBtn" data-act="rename" title="이름 바꾸기">✏️</button>
       <span class="sex ${sexKnown(b.d) ? esc(b.d.sex) : ''}">${esc(STAGE_KO[b.d.stage])}${esc(sexMark(b.d))}${b.d.old ? ' · 노년' : ''}</span><span class="stage">${esc(doing(b))}</span></div>
@@ -3457,6 +3529,7 @@
   const chalChicks = () => birds.filter((b) => b.d.stage === 'chick');
   function chalStart() {
     if (chal) return;
+    if (classLocked()) { toast('📚 수업 시간에는 온도 챌린지를 쉬고 있어요. 쉬는 시간에 도전해 봐요', false, 4500); return; }
     if (!chalChicks().length) { toast('병아리가 있을 때 도전할 수 있어요', false, 4000); return; }
     closePanel();
     chal = { t: 0, ok: 0, cold: 0, hot: 0, changes: 0, lamp0: state.lampPower ?? 1, last: 0.2, wx0: wx.key };
@@ -3611,22 +3684,22 @@
       }
       if (locked && pigSys && pigSys.list && hm.pigsty) {
         const pl = pigSys.list();
-        const pigletSpots = [[-1.65, 0.25], [-0.58, 0.62], [0.58, 0.62], [1.65, 0.25], [0.0, 0.92]];
+        const pigletSpots = [[-1.86, 0.72], [-0.74, 1.28], [0.74, 1.28], [1.70, 0.76], [0.0, 1.62]];
         let pi = 0;
         for (const rt of pl) {
-          rt.tx = null;
+          rt.tx = null; rt.tz = null; rt.arrive = null;
           if (rt.d && rt.d.stage === 'sow') {
             rt.x = hm.pigsty.x;
-            rt.z = hm.pigsty.z - 0.92;
+            rt.z = hm.pigsty.z - 1.24;
           } else {
             const sp = pigletSpots[pi++ % pigletSpots.length];
             rt.x = hm.pigsty.x + sp[0];
             rt.z = hm.pigsty.z + sp[1];
           }
-          rt.anim = 'sleep';
+          rt.anim = 'sleep'; rt.animT = 0; rt.animDur = 3600;
           rt.animUntil = now() + 3600000;
-          const pYaws = [0.58, 0.22, -0.22, -0.58, 0.0];
-          rt.heading = rt.d && rt.d.stage === 'sow' ? 0.12 : pYaws[(pi - 1) % pYaws.length];
+          const pYaws = [0.24, 0.12, -0.12, -0.24, 0.0];
+          rt.heading = rt.d && rt.d.stage === 'sow' ? 0.58 : pYaws[(pi - 1) % pYaws.length];
           if (rt.m && rt.m.holder) { rt.m.holder.position.set(rt.x, 0, rt.z); rt.m.holder.rotation.y = rt.heading; }
         }
       } else {
@@ -3661,7 +3734,7 @@
       else { coopZzz.style.display = ''; coopZzz.style.left = p.x + 'px'; coopZzz.style.top = (p.y + Math.sin(now() / 500) * 3) + 'px'; }
     }
     if (currentZone === 'pig' && locked && propVisible('pigsty') && hm.pigsty) {
-      const pp = world.project(hm.pigsty.x, 3.25, hm.pigsty.z - 0.85);
+      const pp = world.project(hm.pigsty.x + 0.95, 3.55, hm.pigsty.z - 0.55);
       if (!pp) pigZzz.style.display = 'none';
       else { pigZzz.style.display = ''; pigZzz.style.left = pp.x + 'px'; pigZzz.style.top = (pp.y + Math.cos(now() / 520) * 3) + 'px'; }
     } else {
@@ -3670,7 +3743,7 @@
   }
   // ── 모이통·물통이 보온등에서 너무 멀 때 ──
   // 아이가 통을 멀리 옮겨 두면 병아리가 추워서 먹으러 가기 힘들어한다. 아이는 그걸 모르고 '버그인가' 하게 된다.
-  // 할머니가 오른쪽 아래 알림으로 무엇을 하면 되는지 알려 준다 (한 통마다 8분에 한 번까지).
+  // 숲지기 다람이 오른쪽 아래 알림으로 무엇을 하면 되는지 알려 준다 (한 통마다 8분에 한 번까지).
   const farTold = {};
   function farSupplies() {
     const ws = warmSpot(); if (!ws || !propVisible('lamp')) return [];
@@ -3754,14 +3827,14 @@
     const next = e.target.checked;
     const hash = state.settings.teacherPinHash || '';
     if (!next && hash) {
-      askText('수업 자동 낮잠을 끄려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+      askText('수업 자동 낮잠을 끄려면 교사 4자리 PIN을 입력하세요', '', { type: 'password', inputMode: 'numeric', maxLength: 4 }).then((v) => {
         if (!v || !CLS.verifyPin(v.trim(), hash)) {
           e.target.checked = true;
           toast(v ? 'PIN 번호가 맞지 않아요' : '취소했어요', true, 3500);
           return;
         }
         state.settings.classLock = false; classObserveTemp = false;
-        markDirty(); tickRest(); renderSettings();
+        markDirty(); persistSync(); tickRest(); renderSettings();
         toast('수업 시간 자동 낮잠을 껐어요', false, 4000);
       });
       return;
@@ -3779,7 +3852,7 @@
   function requirePinThen(onFail, onOk, msg) {
     const hash = state.settings.teacherPinHash || '';
     if (!hash) { onOk(); return; }
-    askText(msg || '설정을 바꾸려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+    askText(msg || '설정을 바꾸려면 교사 4자리 PIN을 입력하세요', '', { type: 'password', inputMode: 'numeric', maxLength: 4 }).then((v) => {
       if (!v || !CLS.verifyPin(v.trim(), hash)) {
         if (onFail) onFail();
         toast(v ? 'PIN 번호가 맞지 않아요' : '취소했어요', true, 3500);
@@ -3821,7 +3894,7 @@
   });
   if ($('#btnSetPin')) $('#btnSetPin').addEventListener('click', () => {
     const saveNewPin = () => {
-      askText('새 교사 4자리 숫자 PIN을 입력하세요\n(비우면 해제됩니다)', '').then((v) => {
+      askText('새 교사 4자리 숫자 PIN을 입력하세요\n(비우면 해제됩니다)', '', { type: 'password', inputMode: 'numeric', maxLength: 4 }).then((v) => {
         if (v === null) return;
         const clean = v.trim();
         if (!clean) { state.settings.teacherPinHash = ''; markDirty(); persistSync(); renderSettings(); toast('교사 PIN을 해제했어요'); return; }
@@ -3833,7 +3906,7 @@
     };
     const oldHash = state.settings.teacherPinHash || '';
     if (oldHash) {
-      askText('기존 교사 4자리 PIN을 먼저 입력하세요', '').then((oldV) => {
+      askText('기존 교사 4자리 PIN을 먼저 입력하세요', '', { type: 'password', inputMode: 'numeric', maxLength: 4 }).then((oldV) => {
         if (oldV === null) return;
         if (!CLS.verifyPin(oldV.trim(), oldHash)) { toast('기존 PIN 번호가 맞지 않아요', true, 3500); return; }
         saveNewPin();
@@ -3848,7 +3921,7 @@
       toast('🔐 아직 교사 PIN이 없어요. 설정에서 선생님이 먼저 4자리 PIN을 정해 주세요', true, 5000);
       return;
     }
-    askText('수업 중 관찰 모드를 열려면 교사 4자리 PIN을 입력하세요', '').then((v) => {
+    askText('수업 중 관찰 모드를 열려면 교사 4자리 PIN을 입력하세요', '', { type: 'password', inputMode: 'numeric', maxLength: 4 }).then((v) => {
       if (!v) return;
       if (CLS.verifyPin(v.trim(), hash)) {
         classObserveTemp = true; tickRest();
@@ -3888,7 +3961,7 @@
       <div class="stat"><b>🐖 여물통</b><span class="say">${lv(sm.trough)} (${sm.trough}%)</span><button class="small primary" data-pig="trough">채우기</button></div>
       <div class="stat"><b>🟤 진흙탕</b><span class="say">${sm.wallow > 60 ? '촉촉해요' : sm.wallow > 20 ? '말라 가요' : '말랐어요'}</span><button class="small" data-pig="wallow">물 붓기</button></div>
       <div class="stat"><b>🥔 놀이</b><span class="say">${sm.hiding ? '돼지들이 냄새로 찾는 중…' : sm.hideToday ? '오늘은 숨겼어요 (내일 또)' : '흙 속에 고구마를 숨겨 보세요'}</span><button class="small" data-pig="hide" ${sm.canHide ? '' : 'disabled'}>숨기기</button></div>
-      <div class="pigList">${sm.list.map((q) => `<div>${q.stage === 'sow' ? '🐖' : '🐷'} <b>${esc(q.name)}</b><button class="iconBtn" data-pigname="${esc(q.id)}" title="이름 바꾸기">✏️</button> · ${q.ko}${q.pregnant ? ` · 새끼까지 ${q.left}번 더 돌보면` : q.left !== null ? ` · 자라기까지 ${q.left}번 더` : ''}</div>`).join('')}</div>
+      <div class="pigList">${sm.list.map((q) => `<div>${q.stage === 'sow' ? '🐖' : '🐷'} <b>${esc(q.name)}</b><button class="iconBtn" data-pigname="${esc(q.id)}" title="이름 바꾸기">✏️</button> · ${esc(q.ko)}${q.pregnant ? ` · 새끼까지 ${q.left}번 더 돌보면` : q.left !== null ? ` · 자라기까지 ${q.left}번 더` : ''}</div>`).join('')}</div>
       <div class="hint">닭은 알을 낳지만 돼지는 새끼를 낳아 젖을 먹여요. 새끼는 어미 젖을 먹으니 여물통만 하루 한 번 채워 주세요.${sm.litters > 1 ? ` · 지금까지 새끼를 ${sm.litters}번 낳았어요` : ''}${sm.album ? ` · 큰 농장으로 이사 간 돼지 ${sm.album}마리` : ''}</div></div>`;
     box.querySelectorAll('[data-pig]').forEach((el) => el.addEventListener('click', () => {
       if (el.dataset.pig === 'trough') pigSys.fillTrough();
@@ -3929,50 +4002,118 @@
     addEventListener('afterprint', off); window.print();
   });
 
-  $('#btnAlbum').addEventListener('click', () => { renderJournal(); $('#journalModal').classList.remove('hidden'); closePanel(); });
-  $('#btnDex').addEventListener('click', () => { renderJournal(); $('#journalModal').classList.remove('hidden'); closePanel(); });
+  let ecoTab = 'journal';
+  function setEcoTab(tab) {
+    ecoTab = (tab === 'dex' || tab === 'chal') ? tab : 'journal';
+    $('#journalModal').dataset.activeTab = ecoTab;
+    $$('#journalModal .etab').forEach((b) => {
+      const on = b.dataset.etab === ecoTab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('#journalList .ecoPane').forEach((pEl) => pEl.classList.toggle('hidden', pEl.dataset.epane !== ecoTab));
+  }
+  function openEcoNotebook(tab) {
+    renderJournal(tab || ecoTab);
+    $('#journalModal').classList.remove('hidden');
+    closePanel();
+  }
+  $$('#journalModal .etab').forEach((b) => b.addEventListener('click', () => setEcoTab(b.dataset.etab)));
+  $('#btnAlbum').addEventListener('click', () => openEcoNotebook('journal'));
+  $('#btnDex').addEventListener('click', () => openEcoNotebook('dex'));
   $('#btnQuiz').addEventListener('click', () => { closePanel(); askQuiz(); });
   function journalLines() {
-    const out = [];
+    const out = [`🔍 행동 도감: ${dexCount()} / ${dexList().length} 발견 · 🌱 친환경 퇴비 ${Number((state.garden && state.garden.compost) || 0)}개 · 🥕 채소 ${Number((state.garden && state.garden.veggies) || 0)}개`];
     for (const e of (state.journal || [])) out.push(`${e.day}  ${JR.KINDS[e.kind] ? JR.KINDS[e.kind].icon : '·'} ${e.text}`);
     for (const a of (state.album || [])) out.push(`${a.left}  🌾 ${a.name}(${a.stage}) — ${a.born} 부터 함께. 낳은 알 ${a.eggs}개, 자손 ${a.children}마리`);
+    if (out.length === 1) out.push('아직 기록된 관찰 일지가 없어요.');
     return out;
   }
-  function renderJournal() {
+  function renderJournal(tab) {
+    if (tab) ecoTab = (tab === 'dex' || tab === 'chal') ? tab : 'journal';
     const box = $('#journalList'); box.innerHTML = '';
-    // 행동 도감 — 못 본 행동도 이름은 보여 준다. 무엇을 찾아야 할지 알아야 지켜보게 된다.
+    const dCnt = dexCount(), dTot = dexList().length;
+    if ($('#ecoDexBadge')) $('#ecoDexBadge').textContent = `${dCnt}/${dTot}`;
+
+    // 1) 관찰일지 탭
+    const jPane = document.createElement('div');
+    jPane.className = 'ecoPane'; jPane.id = 'ecoPaneJournal'; jPane.setAttribute('role', 'tabpanel'); jPane.dataset.epane = 'journal';
+    jPane.insertAdjacentHTML('beforeend', '<div class="ecoPrintSec">📔 우리 반 생태 관찰일지</div>');
+    const gSt = state.garden || { compost: 0, veggies: 0 };
+    const livingCount = birds.filter((b) => !b.visitor && b.d.stage !== 'egg').length + (pigSys && pigSys.on && pigSys.on() ? pigSys.list().length : 0);
+    const eggCount = birds.filter((b) => !b.visitor && b.d.stage === 'egg').length;
+    const friendTxt = livingCount > 0 ? `${livingCount}마리` : (eggCount > 0 ? `알 ${eggCount}개` : '0마리');
+    const js = (state.journal || []);
+    const sum = document.createElement('div'); sum.className = 'ecoSummary';
+    sum.innerHTML = `<div class="ecoStat">🐾 돌보는 친구<b>${friendTxt}</b></div>
+      <div class="ecoStat">♻️ 텃밭 순환<b>퇴비 ${Number(gSt.compost) || 0} · 채소 ${Number(gSt.veggies) || 0}</b></div>
+      <div class="ecoStat">📝 관찰 기록<b>${js.length + (state.album || []).length}건</b></div>`;
+    jPane.appendChild(sum);
+    if (!js.length && !(state.album || []).length) {
+      jPane.insertAdjacentHTML('beforeend', '<p class="hint">아직 관찰 기록이 없어요. 동물 친구들을 돌보고 자라는 모습을 지켜보면 이곳에 자동으로 쌓여요.</p>');
+    } else {
+      for (const e of js) {
+        const k = JR.KINDS[e.kind] || { icon: '·', title: '' };
+        const el = document.createElement('div'); el.className = 'jItem';
+        const safePhoto = typeof e.photo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(e.photo) ? esc(e.photo) : '';
+        el.innerHTML = `${safePhoto ? `<img class="jShot" src="${safePhoto}" alt="">` : '<div class="jShot noshot">' + esc(k.icon) + '</div>'}
+          <div class="jBody"><div class="jTop"><b>${esc(k.icon)} ${esc(k.title)}</b><span class="jDay">${esc(e.day)}</span></div>
+          <p>${esc(e.text)}</p></div>`;
+        jPane.appendChild(el);
+      }
+      for (const a of (state.album || [])) {
+        const el = document.createElement('div'); el.className = 'jItem';
+        el.innerHTML = `<div class="jShot noshot">🌾</div><div class="jBody">
+          <div class="jTop"><b>🌾 ${esc(a.name)}</b><span class="jDay">${esc(a.left)}</span></div>
+          <p>${esc(a.born)} 부터 함께 지냈어요. 낳은 알 ${Number(a.eggs) || 0}개 · 자손 ${Number(a.children) || 0}마리</p></div>`;
+        jPane.appendChild(el);
+      }
+    }
+    box.appendChild(jPane);
+
+    // 2) 행동 도감 탭 — 못 본 행동도 이름은 보여 준다. (#dexBox 계약 유지)
+    const dPane = document.createElement('div');
+    dPane.className = 'ecoPane'; dPane.id = 'ecoPaneDex'; dPane.setAttribute('role', 'tabpanel'); dPane.dataset.epane = 'dex';
+    dPane.insertAdjacentHTML('beforeend', '<div class="ecoPrintSec">🔍 동물 행동 도감</div>');
     const dx = document.createElement('div'); dx.className = 'dexBox'; dx.id = 'dexBox';
-    dx.innerHTML = `<div class="dexHead"><b>🔍 행동 도감</b><span>${dexCount()} / ${dexList().length}</span></div>
-      <p class="hint">닭이 그 행동을 하는 순간 눌러 보세요. 처음 찾으면 🪙 1코인!</p>
+    dx.innerHTML = `<div class="dexHead"><b>🔍 행동 도감</b><span>${dCnt} / ${dTot}</span></div>
+      <p class="hint">동물이 특별한 행동을 하는 순간 눌러 보세요. 처음 발견하면 🪙 1코인을 받아요. (아래로 내려 30가지 행동을 모두 볼 수 있어요)</p>
       <div class="dexGrid">${dexList().map((e) => {
         const got = state.dex[e.id];
-        return `<div class="dexCell ${got ? 'got' : ''}" title="${got ? esc(e.why) : '아직 못 봤어요'}"><span class="di">${got ? e.icon : '❔'}</span><span class="dn">${esc(e.name)}</span>${got ? `<span class="dw">${esc(e.why)}</span><span class="dd">${esc(got.day.slice(5).replace('-', '/'))} · ${esc(got.by || '')}</span>` : ''}</div>`;
+        return `<div class="dexCell ${got ? 'got' : ''}" title="${got ? esc(e.why) : '아직 못 봤어요'}"><span class="di${got ? '' : ' qmark'}">${got ? esc(e.icon) : '?'}</span><span class="dn">${esc(e.name)}</span>${got ? `<span class="dw">${esc(e.why)}</span><span class="dd">${esc(String(got.day || '').slice(5).replace('-', '/'))} · ${esc(got.by || '')}</span>` : ''}</div>`;
       }).join('')}</div>`;
-    box.appendChild(dx);
-    const js = (state.journal || []);
-    if (!js.length && !(state.album || []).length) { box.insertAdjacentHTML('beforeend', '<p class="hint">아직 자라온 기록이 없어요. 닭이 자라면 그때그때 이곳에 쌓입니다.</p>'); return; }
-    for (const e of js) {                       // 오래된 것부터 — 자라온 이야기가 된다
-      const k = JR.KINDS[e.kind] || { icon: '·', title: '' };
-      const el = document.createElement('div'); el.className = 'jItem';
-      const safePhoto = typeof e.photo === 'string' && e.photo.startsWith('data:image/') ? esc(e.photo) : '';
-      el.innerHTML = `${safePhoto ? `<img class="jShot" src="${safePhoto}" alt="">` : '<div class="jShot noshot">' + esc(k.icon) + '</div>'}
-        <div class="jBody"><div class="jTop"><b>${esc(k.icon)} ${esc(k.title)}</b><span class="jDay">${esc(e.day)}</span></div>
-        <p>${esc(e.text)}</p></div>`;
-      box.appendChild(el);
-    }
-    for (const a of (state.album || [])) {
-      const el = document.createElement('div'); el.className = 'jItem';
-      el.innerHTML = `<div class="jShot noshot">🌾</div><div class="jBody">
-        <div class="jTop"><b>🌾 ${esc(a.name)}</b><span class="jDay">${esc(a.left)}</span></div>
-        <p>${esc(a.born)} 부터 함께 지냈어요. 낳은 알 ${Number(a.eggs) || 0}개 · 자손 ${Number(a.children) || 0}마리</p></div>`;
-      box.appendChild(el);
-    }
+    dPane.appendChild(dx);
+    box.appendChild(dPane);
+
+    // 3) 온도 챌린지 탭 — 초등 안내 형식(핵심 1줄 → 번호 목록 → 괄호 부가설명) + 인쇄용 손글씨 학습지
+    const cPane = document.createElement('div');
+    cPane.className = 'ecoPane'; cPane.id = 'ecoPaneChal'; cPane.setAttribute('role', 'tabpanel'); cPane.dataset.epane = 'chal';
+    cPane.insertAdjacentHTML('beforeend', '<div class="ecoPrintSec">🌡️ 보온등 온도 지키기 관찰 학습지</div>');
+    const cCard = document.createElement('div'); cCard.className = 'ecoChalCard';
+    cCard.innerHTML = `<h4>🌡️ 5분 보온등 온도 지키기 실험</h4>
+      <p><b>추운 날 보온등을 조절해 병아리가 편안한 온도를 지켜 보는 활동이에요.</b></p>
+      <ol>
+        <li>병아리가 보온등 아래로 뭉치면 보온등 온도를 올려요 (몸이 춥다는 신호예요).</li>
+        <li>가장자리로 흩어지거나 헐떡이면 보온등 온도를 낮춰요 (너무 덥다는 신호예요).</li>
+        <li>5분이 끝나면 오늘 실험에서 알게 된 점을 한 줄로 적어 정리해요 (이름은 인쇄지에만 손으로 적어요).</li>
+      </ol>
+      <div class="ecoChalPrint">✏️ 오늘 실험에서 알게 된 점:<span class="ecoWriteLine"></span><span class="ecoWriteLine"></span></div>
+      <button class="primary" id="btnEcoStartChal">🌡️ 온도 챌린지 시작하기</button>`;
+    cPane.appendChild(cCard);
+    box.appendChild(cPane);
+    const startBtn = $('#btnEcoStartChal');
+    if (startBtn) startBtn.addEventListener('click', () => { $('#journalModal').classList.add('hidden'); chalStart(); });
+
+    setEcoTab(ecoTab);
   }
   $('#btnJPrint').addEventListener('click', () => window.print());
   $('#btnJCopy').addEventListener('click', () => {
-    const txt = ['📔 우리 닭 관찰일지', ''].concat(journalLines()).join('\n');
-    try { navigator.clipboard.writeText(txt); toast('📋 복사했어요. 패들렛이나 문서에 붙여 넣으세요', false, 6000); }
-    catch (e) { toast('복사가 안 되는 브라우저예요. 인쇄를 써 보세요', false, 6000); }
+    const txt = ['📔 티처펫 · 우리 반 생태 수첩', ''].concat(journalLines()).join('\n');
+    const fail = () => toast('복사가 안 되는 브라우저예요. 인쇄를 써 보세요', false, 6000);
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { fail(); return; }
+    Promise.resolve(navigator.clipboard.writeText(txt))
+      .then(() => toast('📋 생태 수첩을 복사했어요. 패들렛이나 문서에 붙여 넣으세요', false, 6000))
+      .catch(fail);
   });
   $('#closeJournal').addEventListener('click', () => $('#journalModal').classList.add('hidden'));
 
@@ -4531,6 +4672,8 @@
     weatherOn(day, klass) { const w = WX.of(day, klass); return w.key; },
     setClass(v) { state.classCode = WX.cleanClass(v); applyWeather(); return { code: state.classCode, wx: wx.key }; },
     setSeason(sv) { state.settings.seasonOverride = sv || 'auto'; applySeason(); return detectSeason(); },
+    openEcoNotebook(tab) { openEcoNotebook(tab || 'journal'); return { open: !$('#journalModal').classList.contains('hidden'), tab: ecoTab, tabs: $$('#journalModal .etab').length, notice: ($('#journalModal .ecoNotice')?.textContent || '').trim() }; },
+    setDaramFace(mood) { setFace(mood); return $('#gImg')?.getAttribute('src') || ''; },
     getVersion() { return state.version; },
     worldview() { return state.worldview || ''; },
     setWeather(key) {
@@ -4648,7 +4791,8 @@
     playCount() { const d = dailyPlayState(); return { count: d.count, max: RULE.maxPlayPerDay || 3 }; },
     tryToy() { const ok = toyStart(); if (ok) toyStop(); return ok; },
     propSources() { const o = {}; for (const [k, v] of Object.entries(world.props || {})) o[k] = (v.userData && v.userData.source) || 'none'; return o; },
-    setCamera(zoom, elev, tx, tz) { world.view.zoom = zoom; world.view.elev = elev; world.view.tx = tx; world.view.tz = tz; resize(); return world.view; },
+    setCamera(zoom, elev, tx, tz) { world.view.zoom = zoom; world.view.elev = elev; world.view.tx = tx; world.view.tz = tz; world.fit(W, H); layoutHome(); return world.view; },
+    nursePigs(dur, snap) { return pigSys ? pigSys._nurse(dur || 25, !!snap) : false; },
     // 2026-10-03 편지 — 공중부양·보온등·여물통·이름·흙 속 퀴즈
     // 느린 화면(초당 10장)에서 착지 출렁임이 가라앉는가 — 병아리 모형을 0.1초씩 100번 돌려 몸 크기를 잰다
     slowLand(name) {

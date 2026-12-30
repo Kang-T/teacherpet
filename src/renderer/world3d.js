@@ -188,6 +188,7 @@
       if (!g) return;
       g.traverse((o) => {
         if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
+        if (o.userData && Array.isArray(o.userData.extraGeos)) { for (const eg of o.userData.extraGeos) if (eg && eg !== o.geometry && !(eg.userData && eg.userData.shared)) eg.dispose(); }
         const m = o.material;
         const dispMat = (x) => {
           if (!x || (x.userData && x.userData.shared)) return;
@@ -333,22 +334,27 @@
       scene.add(g);
       return g;
     }
-    // 먼지 구름 (모래 목욕·착지)
+    // 먼지 구름 (모래 목욕·착지·코로 파기 — 단일 InstancedMesh로 최대 1 드로우콜 고정!)
     const puffs = [];
+    const PUFF_MAX = 32;
     const puffGeo = new THREE.SphereGeometry(0.18, 8, 6);
+    const puffMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.45, depthWrite: false });
+    const puffInst = new THREE.InstancedMesh(puffGeo, puffMat, PUFF_MAX);
+    puffInst.count = 0; puffInst.visible = false; puffInst.frustumCulled = false;
+    scene.add(puffInst);
+    const _pMat4 = new THREE.Matrix4(), _pPos = new THREE.Vector3(), _pQuat = new THREE.Quaternion(), _pScl = new THREE.Vector3(), _pCol = new THREE.Color();
     function puff(...a) {
       const [x, z, n, spread, color] = a;
-      const g = new THREE.Group(); g.position.set(x, 0, z);
-      const mat = new THREE.MeshBasicMaterial({ color: color || 0xD9C9A8, transparent: true, opacity: 0.55, depthWrite: false });
+      const colHex = color || 0xD9C9A8;
       for (let i = 0; i < n; i++) {
-        const m = new THREE.Mesh(puffGeo, mat.clone());
-        const a = Math.random() * Math.PI * 2, r = Math.random() * (spread || 0.6);
-        m.position.set(Math.cos(a) * r, 0.1 + Math.random() * 0.3, Math.sin(a) * r * 0.6);
-        m.userData.v = { x: Math.cos(a) * (0.5 + Math.random()), y: 0.6 + Math.random() * 1.1, z: Math.sin(a) * (0.3 + Math.random() * 0.6) };
-        m.scale.setScalar(0.5 + Math.random() * 0.7);
-        g.add(m);
+        if (puffs.length >= PUFF_MAX) puffs.shift();
+        const ang = Math.random() * Math.PI * 2, r = Math.random() * (spread || 0.6);
+        puffs.push({
+          x: x + Math.cos(ang) * r, y: 0.1 + Math.random() * 0.3, z: z + Math.sin(ang) * r * 0.6,
+          vx: Math.cos(ang) * (0.5 + Math.random()), vy: 0.6 + Math.random() * 1.1, vz: Math.sin(ang) * (0.3 + Math.random() * 0.6),
+          sc: 0.5 + Math.random() * 0.7, t: 0, col: colHex,
+        });
       }
-      scene.add(g); puffs.push({ g, t: 0 });
     }
     // 반짝임 (모래 목욕 직후 깃털이 반들반들)
     const sparks = [];
@@ -382,16 +388,20 @@
     function tickPuffs(dt) {
       // 풍차 날개는 천천히 돈다
       for (const o of world.decos.values()) if (o.userData.spin) o.userData.spin.rotation.z += dt * 0.9;
+      let n = 0;
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i]; p.t += dt;
-        for (const m of p.g.children) {
-          m.position.x += m.userData.v.x * dt; m.position.y += m.userData.v.y * dt; m.position.z += m.userData.v.z * dt;
-          m.userData.v.y -= 1.6 * dt;
-          m.scale.multiplyScalar(1 + dt * 0.9);
-          m.material.opacity = Math.max(0, 0.55 * (1 - p.t / 1.1));
-        }
-        if (p.t > 1.1) { scene.remove(p.g); for (const m of p.g.children) m.material.dispose(); puffs.splice(i, 1); }
+        if (p.t > 1.1) { puffs.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 1.6 * dt; p.sc *= (1 + dt * 0.9);
+        const rem = Math.max(0, 1 - p.t / 1.1); const fade = rem * rem;
+        _pPos.set(p.x, p.y, p.z); _pScl.setScalar(p.sc * fade);
+        _pMat4.compose(_pPos, _pQuat, _pScl);
+        puffInst.setMatrixAt(n, _pMat4);
+        puffInst.setColorAt(n, _pCol.setHex(p.col));
+        n++;
       }
+      puffInst.count = n; puffInst.visible = n > 0;
+      if (n > 0) { puffInst.instanceMatrix.needsUpdate = true; if (puffInst.instanceColor) puffInst.instanceColor.needsUpdate = true; }
     }
 
     // 부화하고 남은 껍질 조각 (잠시 바닥에 남는다)
@@ -595,13 +605,11 @@
     function makeWallow() {
       const g = new THREE.Group();
       const dry = new THREE.Color(0xB58D5E), wet = new THREE.Color(0x472C1A);
-      const mud = new THREE.Mesh(new THREE.CylinderGeometry(1.98, 2.18, 0.08, 24), new THREE.MeshStandardMaterial({ color: wet.clone(), roughness: 0.10, metalness: 0.22 }));
-      mud.position.y = 0.04; mud.scale.z = 0.68; g.add(mud);
-      const bank = new THREE.Mesh(new THREE.RingGeometry(1.82, 2.46, 24), new THREE.MeshBasicMaterial({ color: 0x5C4028, transparent: true, opacity: 0.68, depthWrite: false }));
-      bank.rotation.x = -Math.PI / 2; bank.scale.y = 0.70; bank.position.y = 0.03; bank.raycast = () => {}; g.add(bank);
+      const mud = new THREE.Mesh(new THREE.CylinderGeometry(1.98, 2.18, 0.045, 24), new THREE.MeshStandardMaterial({ color: wet.clone(), roughness: 0.10, metalness: 0.22 }));
+      mud.position.y = 0.022; mud.scale.z = 0.68; g.add(mud);
       const sheenTex = (global.TP_TEX && global.TP_TEX.mudSheen) ? global.TP_TEX.mudSheen(THREE) : null;
-      const sheen = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.9), new THREE.MeshBasicMaterial({ map: sheenTex, color: 0xFFFFFF, transparent: true, opacity: 0.72, depthWrite: false }));
-      sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.088, 0); sheen.raycast = () => {}; g.add(sheen);
+      const sheen = new THREE.Mesh(new THREE.PlaneGeometry(4.85, 3.35), new THREE.MeshBasicMaterial({ map: sheenTex, color: 0xFFFFFF, transparent: true, opacity: 0.80, depthWrite: false }));
+      sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.048, 0); sheen.raycast = () => {}; g.add(sheen);
       g.userData.mud = mud; g.userData.dry = dry; g.userData.wet = wet; g.userData.sheen = sheen;
       const gwr = glbPart('props_diorama', 'prop_wallow_rim', { roughness: 0.92 });
       if (gwr) { g.add(gwr); g.userData.source = 'glb'; return g; }
@@ -620,7 +628,7 @@
       const p = world.props.wallow; if (!p) return;
       const m = p.userData.mud.material, w = Math.min(1, Math.max(0, wet / 100));
       m.color.copy(p.userData.dry).lerp(p.userData.wet, w); m.roughness = 0.86 - w * 0.74; m.metalness = w * 0.22;
-      if (p.userData.sheen) p.userData.sheen.material.opacity = w * 0.72;
+      if (p.userData.sheen) p.userData.sheen.material.opacity = w * 0.80;
     }
     function makeDustPit() {
       const g = new THREE.Group();
@@ -676,10 +684,10 @@
     }
     function makeWormBucket() {
       const g = new THREE.Group();
-      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 20), hard(0x6B4A2E, { roughness: 1 })); soil.position.y = 0.675; soil.userData.part = 'worms'; g.add(soil);
       const worms = new THREE.Group(); worms.position.y = 0.72; worms.userData.part = 'worms'; g.add(worms); g.userData.worms = worms;
       const gwb = glbPart('props_diorama', 'prop_wormbucket', { roughness: 0.74 });
       if (gwb) { g.add(gwb); g.userData.source = 'glb'; addBlob(g, 0.64, 0.56); return shadowed(g); }
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 20), hard(0x6B4A2E, { roughness: 1 })); soil.position.y = 0.675; soil.userData.part = 'worms'; g.add(soil);
       g.userData.source = 'procedural';
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.68, 24), hard(0x8FB8E8)); body.position.y = 0.34; g.add(body);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 24), hard(0x6E9AD0)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.7; g.add(rim);
@@ -721,14 +729,33 @@
     function setWormCount(n) {
       lastState.worms = n;
       const b = world.props.wormbucket; if (!b) return;
-      const ws = b.userData.worms; const k = Math.min(3, n);
-      while (ws.children.length > k) ws.remove(ws.children[ws.children.length - 1]);
-      while (ws.children.length < k) {
-        const i = ws.children.length;
-        const w = makeBucketWorm(i + 0.4);
-        // 통 안쪽에 옹기종기 — 테두리 밖으로 뻗지 않게 반경을 좁힌다
-        w.position.set(Math.cos(i * 2.3) * 0.17, -0.04, Math.sin(i * 2.3) * 0.17);
-        ws.add(w);
+      const ws = b.userData.worms; const k = Math.min(3, Math.max(0, n | 0));
+      if (ws.userData.shown === k) return;
+      ws.userData.shown = k;
+      while (ws.children.length) { const c = ws.children[ws.children.length - 1]; ws.remove(c); disposeGroup(c); }
+      if (!k) return;
+      if (global.TP_BATCH && global.TP_BATCH.mergeColored) {
+        const entries = [];
+        for (let idx = 0; idx < k; idx++) {
+          const rotY = (idx + 0.4) * 2.4;
+          const ox = Math.cos(idx * 2.3) * 0.17, oz = Math.sin(idx * 2.3) * 0.17;
+          const baseM = new THREE.Matrix4().makeTranslation(ox, -0.04, oz).multiply(new THREE.Matrix4().makeRotationY(rotY));
+          for (let i = 0; i < 4; i++) {
+            const t = i / 3;
+            const geo = new THREE.SphereGeometry(0.075 - i * 0.008, 8, 6);
+            const mx = baseM.clone().multiply(new THREE.Matrix4().makeTranslation(Math.sin(t * 2.0) * 0.16, t * 0.19, -Math.cos(t * 1.4) * 0.05));
+            entries.push({ geo, color: i === 3 ? 0xE87F8E : 0xF2A2AC, matrix: mx });
+          }
+        }
+        const merged = global.TP_BATCH.mergeColored(THREE, entries, { roughness: 0.6 });
+        for (const e of entries) e.geo.dispose();
+        ws.add(merged);
+      } else {
+        for (let i = 0; i < k; i++) {
+          const w = makeBucketWorm(i + 0.4);
+          w.position.set(Math.cos(i * 2.3) * 0.17, -0.04, Math.sin(i * 2.3) * 0.17);
+          ws.add(w);
+        }
       }
     }
     // 돼지 우리 (v2 디오라마 — 통나무 울타리·반지붕 쉼터·짚자리·화장실 표지)
@@ -774,7 +801,7 @@
         g.userData.stages = [null, sp, gr, rp];
         g.userData.source = 'glb';
         applyGardenStage(g, lastState.gardenStage);
-        addBlob(g, 3.05, 2.10, -0.1, 0.1, true); addBlob(g, 1.05, 0.95, -3.75, -0.52); addBlob(g, 1.05, 0.72, 4.18, -0.72); addBlob(g, 0.55, 0.50, 3.35, 1.25);
+        addBlob(g, 3.12, 2.52, 0.0, 0.0, true); addBlob(g, 1.08, 1.02, -3.75, -0.52, true); addBlob(g, 1.32, 0.80, 4.32, -0.72); addBlob(g, 0.50, 0.46, 3.92, 1.56);
         return shadowed(g);
       }
       g.userData.source = 'procedural';

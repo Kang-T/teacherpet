@@ -273,8 +273,8 @@ function runStaticChecks() {
   };
 }
 
-async function probeZone(b, z, waitMs) {
-  await b.ev(`document.dispatchEvent(new MouseEvent('mousemove',{clientX:200,clientY:200})); if (window.__tpTest.closeUi) window.__tpTest.closeUi(); window.__tpTest.setZone('${z}');`);
+async function probeZone(b, z, waitMs, keepUi) {
+  await b.ev(`document.dispatchEvent(new MouseEvent('mousemove',{clientX:200,clientY:200})); ${keepUi ? '' : `if (window.__tpTest.closeUi) window.__tpTest.closeUi(); window.__tpTest.setZone('${z}');`}`);
   await new Promise((r) => setTimeout(r, waitMs || 700));
   return b.ev(`(() => {
     const W = window.__tpWorld;
@@ -313,14 +313,20 @@ async function captureRoundShots(b) {
   const stats = {};
   stats.coop = await probeZone(b, 'coop', 900);
   await b.shot(`audit_r${ROUND}_zone1_coop.png`);
-  await b.ev(`(() => { window.__tpTest.closeUi(); window.__tpTest.setCamera(1.65, 18.5, -5.6, -12.8); })()`);
+  await b.ev(`(() => { window.__tpTest.closeUi(); window.__tpTest.setCamera(1.85, 23.5, -4.6, -16.8); })()`);
   await new Promise((r) => setTimeout(r, 450));
+  await b.ev(`(() => { window.__tpTest.grannyClose?.(); })()`);
+  await new Promise((r) => setTimeout(r, 120));
   await b.shot(`audit_r${ROUND}_zone1_closeup.png`);
   await b.ev(`(() => { window.__tpTest.setCamera(1, 18.5, 0.0, -12.0); window.__tpTest.closeUi(); })()`);
 
-  stats.pig = await probeZone(b, 'pig', 900);
+  stats.pig = await probeZone(b, 'pig', 1500);
   await b.ev(`if (document.getElementById('toasts')) document.getElementById('toasts').innerHTML = ''; window.__tpTest.grannyClose?.(); document.body.classList.remove('grannyOpen');`);
   await b.shot(`audit_r${ROUND}_zone2_pigsty.png`);
+  await b.ev(`window.__tpTest.grannyClose?.(); window.__tpTest.nursePigs?.(25, true);`);
+  await new Promise((r) => setTimeout(r, 900));
+  await b.ev(`window.__tpTest.grannyClose?.();`);
+  await b.shot(`audit_r${ROUND}_zone2_nurse.png`);
 
   await b.ev(`(() => {
     const T = window.__tpTest;
@@ -332,6 +338,8 @@ async function captureRoundShots(b) {
   await new Promise((r) => setTimeout(r, 900));
   const napStats = await b.ev(`window.__tpTest.classStatus()`);
   await b.ev(`window.__tpTest.closeUi(); document.dispatchEvent(new MouseEvent('mousemove',{clientX:200,clientY:200}));`);
+  await new Promise((r) => setTimeout(r, 150));
+  await b.ev(`(() => { window.__tpTest.grannyClose?.(); })()`);
   await new Promise((r) => setTimeout(r, 150));
   await b.shot(`audit_r${ROUND}_zone2_nap.png`);
 
@@ -349,6 +357,8 @@ async function captureRoundShots(b) {
     T.closeUi();
   })()`);
   stats.garden = await probeZone(b, 'garden', 900);
+  await b.ev(`(() => { window.__tpTest.grannyClose?.(); })()`);
+  await new Promise((r) => setTimeout(r, 120));
   await b.shot(`audit_r${ROUND}_zone3_garden.png`);
   return { stats, napStats, breakStats };
 }
@@ -406,6 +416,62 @@ async function runFunctionalSuite(b, breakStats) {
   })()`);
 }
 
+async function probeV3Visuals(b, fnRes) {
+  await b.ev(`(() => {
+    window.__tpTest.closeUi(); window.__tpTest.setZone('coop'); window.__tpTest.openMenu('settings');
+    document.getElementById('btnClassLink')?.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 450));
+  await b.shot(`audit_r${ROUND}_settings_class.png`);
+  await b.ev(`(() => {
+    window.__tpTest.closeUi(); window.__tpTest.setZone('coop');
+    window.__tpTest.setSeason?.('autumn'); document.getElementById('gAsk')?.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 2600));
+  await b.shot(`audit_r${ROUND}_daram_autumn.png`);
+  const daram6Details = await b.ev(`(async () => {
+    const files = ['keeper', 'keeper_blink', 'keeper_smile', 'keeper_worry', 'keeper_proud', 'keeper_think'];
+    return Promise.all(files.map((f) => new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res({ file: f + '.webp', w: im.naturalWidth, h: im.naturalHeight, ok: im.naturalWidth > 200 && im.naturalHeight > 200 });
+      im.onerror = () => res({ file: f + '.webp', w: 0, h: 0, ok: false });
+      im.src = 'npc/' + f + '.webp';
+    })));
+  })()`, true);
+  fnRes.daram6Faces = Array.isArray(daram6Details) && daram6Details.length === 6 && daram6Details.every((r) => r.ok);
+  fnRes.daram6Details = daram6Details;
+  await b.ev(`(() => { window.__tpTest.setSeason?.('spring'); window.__tpTest.grannyClose?.(); })()`);
+  const eco = await b.ev(`(() => {
+    const r1 = window.__tpTest.openEcoNotebook('journal'), r2 = window.__tpTest.openEcoNotebook('dex'), r3 = window.__tpTest.openEcoNotebook('chal');
+    window.__tpTest.openEcoNotebook('journal');
+    return { r1, r2, r3 };
+  })()`);
+  fnRes.ecoNotebook = !!(eco.r1.open && eco.r1.tabs === 3 && eco.r2.tab === 'dex' && eco.r3.tab === 'chal' && /저장/.test(eco.r1.notice));
+  await new Promise((r) => setTimeout(r, 250));
+  await b.shot(`audit_r${ROUND}_econotebook.png`);
+  await b.ev(`(() => { window.__tpTest.grannyClose?.(); window.__tpTest.openEcoNotebook('dex'); })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await b.shot(`audit_r${ROUND}_econotebook_dex.png`);
+  await b.ev(`(() => { window.__tpTest.grannyClose?.(); window.__tpTest.openEcoNotebook('chal'); })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await b.shot(`audit_r${ROUND}_econotebook_chal.png`);
+  await b.S('Emulation.setEmulatedMedia', { media: 'print' });
+  await new Promise((r) => setTimeout(r, 200));
+  fnRes.printClean = await b.ev(`(() => {
+    const j = getComputedStyle(document.querySelector('#journalModal .jActs')).display;
+    const t = getComputedStyle(document.querySelector('#journalModal .ecoTabs')).display;
+    const n = getComputedStyle(document.querySelector('#journalModal .ecoNotice')).display;
+    const ln = getComputedStyle(document.querySelector('#journalModal .ecoNameLine')).display;
+    const cp = getComputedStyle(document.querySelector('#journalModal .ecoChalPrint')).display;
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const mb = getComputedStyle(document.getElementById('journalModal')).backgroundColor;
+    return j === 'none' && t === 'none' && n === 'none' && ln !== 'none' && cp !== 'none' && bg === 'rgb(255, 255, 255)' && mb === 'rgb(255, 255, 255)';
+  })()`);
+  await b.shot(`audit_r${ROUND}_print_chal.png`);
+  await b.S('Emulation.setEmulatedMedia', { media: '' });
+  await b.ev(`(() => { window.__tpTest.closeUi(); })()`);
+}
+
 async function runBrowserAudit(port) {
   const b = await launchChrome(port);
   try {
@@ -426,28 +492,20 @@ async function runBrowserAudit(port) {
     await b.S('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     const overlap1366 = {};
     for (const z of ['coop', 'pig', 'garden']) overlap1366[z] = (await probeZone(b, z, 350)).overlaps;
+    await b.ev(`(() => { window.__tpTest.setZone('garden'); window.__tpTest.grannyClose?.(); document.getElementById('gAsk')?.click(); })()`);
+    await new Promise((r) => setTimeout(r, 200));
+    await b.ev(`(() => { document.getElementById('granny')?.click(); })()`);
+    await new Promise((r) => setTimeout(r, 350));
+    overlap1366.gardenWithDaram = (await probeZone(b, 'garden', 250, true)).overlaps;
+    const gardenWithDaramButtons = await b.ev(`document.querySelectorAll('#gBtns button').length >= 1 && !document.getElementById('granny').classList.contains('hidden')`);
+    await b.shot(`audit_r${ROUND}_garden_daram_1366.png`);
+    await b.ev(`(() => { window.__tpTest.grannyClose?.(); })()`);
     await b.S('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
 
     const fnRes = await runFunctionalSuite(b, breakStats);
+    fnRes.gardenWithDaramButtons = gardenWithDaramButtons;
 
-    await b.ev(`(() => {
-      window.__tpTest.closeUi();
-      window.__tpTest.setZone('coop');
-      window.__tpTest.openMenu('settings');
-      const qrBtn = document.getElementById('btnClassLink');
-      if (qrBtn) qrBtn.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 450));
-    await b.shot(`audit_r${ROUND}_settings_class.png`);
-    await b.ev(`(() => {
-      window.__tpTest.closeUi();
-      window.__tpTest.setZone('coop');
-      if (window.__tpTest.setSeason) window.__tpTest.setSeason('autumn');
-      document.getElementById('gAsk')?.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 2600));
-    await b.shot(`audit_r${ROUND}_daram_autumn.png`);
-    await b.ev(`(() => { if (window.__tpTest.setSeason) window.__tpTest.setSeason('spring'); window.__tpTest.grannyClose?.(); })()`);
+    await probeV3Visuals(b, fnRes);
 
     await b.ev(`(() => {
       window.__tpTest.setClassSchedule(true, '0900-0940');
@@ -516,11 +574,12 @@ function computeScores(st, br) {
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2));
   console.log(`=== AUDIT ROUND ${ROUND} SUMMARY ===`);
   console.log(`web/: ${st.web.sizeMB} MB (${st.web.files} files, ${st.web.glbs} glbs), GLB: ${st.glb.passed}/${st.glb.total}`);
-  console.log(`Draw calls: coop=${br.stats.coop.calls}(${br.stats.coop.birdCount} birds) pig=${br.stats.pig.calls}(${br.stats.pig.pigCount} pigs) garden=${br.stats.garden.calls}`);
+  const dcWarn = (br.stats.coop.calls > 95 || br.stats.pig.calls > 70 || br.stats.garden.calls > 20) ? ' [BUDGET EXCEEDED!]' : ' [OK]';
+  console.log(`Draw calls: coop=${br.stats.coop.calls}/95(${br.stats.coop.birdCount} birds) pig=${br.stats.pig.calls}/70(${br.stats.pig.pigCount} pigs) garden=${br.stats.garden.calls}/20${dcWarn}`);
   if (st.check.failLines && st.check.failLines.length) console.log('FAIL LINES:', st.check.failLines.join(' | '));
   console.log(`check: ${st.check.passed}/${st.check.total} median=${st.check.medianMs}ms pageErr=${st.check.pageErrors} | check:update=${st.checkUpdate.ok}`);
   console.log(`OxLint: ${st.lint.warnings} warnings, ${st.lint.errors} errors`);
-  console.log(`extReqs=${br.extReqs.length} browserPageErr=${br.pageErrors.length} gardenHudVisible=${br.stats.garden.gardenHudVisible} overlaps={coop:${br.stats.coop.overlaps.length},pig:${br.stats.pig.overlaps.length},garden:${br.stats.garden.overlaps.length}}`);
+  console.log(`extReqs=${br.extReqs.length} browserPageErr=${br.pageErrors.length} gardenHudVisible=${br.stats.garden.gardenHudVisible} overlaps={coop:${br.stats.coop.overlaps.length},pig:${br.stats.pig.overlaps.length},garden:${br.stats.garden.overlaps.length}} overlap1366=${JSON.stringify(br.overlap1366)}`);
   console.log(`Auto scores -> Cat1: ${scores.cat1.total}/25 | Cat2: ${scores.cat2.total}/20 | Cat3(auto): ${scores.cat3_auto.subtotal}/9 | Cat6.1: ${scores.cat6_auto.oxlint}/6`);
   console.log(`fnRes:`, JSON.stringify(br.fnRes));
   console.log(`Report saved: ${REPORT_PATH}`);

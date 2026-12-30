@@ -171,8 +171,8 @@
       const bx = Math.cos(h), bz = -Math.sin(h);                 // 배 쪽 (몸의 +x)
       const fx = Math.sin(h), fz = Math.cos(h);                  // 머리 쪽 (몸의 +z)
       const idxOff = i - (n - 1) / 2;
-      const along = idxOff * 1.38;                                // minD(1.30)보다 넓게 — 겹침 0
-      const out = 1.98 + Math.abs(idxOff) * 0.14;                 // 어미-새끼 minD(1.89)보다 넓게 호형 배치
+      const along = idxOff * 1.24;                                // 수유 시 minD(1.10)보다 넓고 어미 배 길이에 꼭 맞음
+      const out = 1.84 + Math.abs(idxOff) * 0.08;                 // 어미-새끼 minD(1.68)보다 넓고 웅덩이 침범 0
       return { x: s0.x + bx * out + fx * along, z: s0.z + bz * out + fz * along };
     }
     // 여물통에서 먹는 자리 — 가까운 쪽 긴 변 앞. 여물통은 단단해서 뚫고 지나가지 않는다 (ctx.keepOut).
@@ -184,7 +184,7 @@
     }
     // 젖을 줄 때는 배를 화면 쪽(+z)으로 두고 눕는다 — 새끼들이 어미 등 뒤에 가려지지 않게.
     // 배는 몸의 +x 쪽이므로 머리를 왼쪽(-x)으로 두면 배가 앞을 본다.
-    function faceBellyToView(rt) { rt.heading = -Math.PI / 2 + 0.62 + rand(-0.15, 0.15); }   // 정면보다 비스듬히 — 옆모습과 젖 먹는 새끼가 함께 보인다
+    function faceBellyToView(rt) { rt.heading = -Math.PI / 2 + 0.28 + rand(-0.06, 0.06); }   // 옆으로 기대 누운 3/4 구도 — 새끼 4마리가 나란히 배를 향함
     function toilet() { const h = ctx.home(); return { x: h.wallow.x + (h.flip ? -3.2 : 3.2), z: h.wallow.z + 2.2 }; }
     function decide(rt) {
       if (rt.held) return;                       // 아이 손에 들려 있는 동안은 스스로 움직이지 않는다
@@ -192,7 +192,8 @@
       rt.tx = null; rt.tz = null; rt.goal = null;
       // 아무도 안 볼 때는 잔다 (닭과 같다)
       if (ctx.resting()) {
-        if (d.stage === 'piglet' && s0) { goTo(rt, s0.x + rand(-0.9, 0.9), s0.z + rand(-0.9, 0.9), 'pile'); return; }
+        if (rt.anim === 'sleep' && ctx.sleeping()) { setAnim(rt, 'sleep', 3600); return; }
+        if (d.stage === 'piglet' && s0) { goTo(rt, s0.x + rand(-1.7, 1.7), clampZ(s0.z + rand(1.4, 2.0)), 'pile'); return; }
         setAnim(rt, 'sleep', rand(20, 40)); return;
       }
       if (d.stage === 'piglet') {
@@ -267,7 +268,7 @@
       } else if (a === 'mud') { setAnim(rt, 'mud', rand(5, 8)); p.wallow = Math.max(0, p.wallow - 6); world.setWallow(p.wallow); markDirty(); }
       else if (a === 'toilet') { setAnim(rt, 'toilet', 2); ctx.poop(rt.x, rt.z); }
       else if (a === 'root') { setAnim(rt, 'root', rand(3, 5)); }
-      else if (a === 'suckle') { const s0 = sow(); if (s0 && s0.anim === 'nurse') { rt.heading = Math.atan2(s0.x - rt.x, s0.z - rt.z); setAnim(rt, 'suckle', Math.max(1.5, s0.animDur - s0.animT)); } else decide(rt); }
+      else if (a === 'suckle') { const s0 = sow(); if (s0 && s0.anim === 'nurse') { const sh = s0.heading || 0; rt.heading = Math.atan2(-Math.cos(sh), Math.sin(sh)); setAnim(rt, 'suckle', Math.max(1.5, s0.animDur - s0.animT)); } else decide(rt); }
       else if (a === 'pile') { setAnim(rt, 'pile', rand(12, 25)); }
       else if (a === 'seek') { const hd = P().hide; if (hd) { rt.heading = Math.atan2(hd.x - rt.x, hd.z - rt.z); setAnim(rt, 'seek', rand(0.9, 1.7)); } else decide(rt); }   // 멈춰서 킁킁
       else setAnim(rt, a, rand(2, 4));
@@ -381,16 +382,18 @@
         if (rt.tx === null && rt.animT > rt.animDur) finished(rt);
         // 개체 간 최소 분리 반경 유지 (깨어 있을 때 아기돼지가 어미 앞가슴/다리를 뚫고 들어가지 않도록!)
         if (!rt.held && !ctx.sleeping()) {
-          const rA = d.stage === 'sow' ? 1.05 : d.stage === 'grower' ? 0.72 : 0.46;
+          const nursing = rt.anim === 'suckle' || rt.arrive === 'suckle' || rt.anim === 'nurse';
+          const rA = d.stage === 'sow' ? 1.04 : d.stage === 'grower' ? 0.76 : (nursing ? 0.46 : 0.60);
           for (const o of pigs) {
             if (o === rt || o.held) continue;
-            const rB = o.d.stage === 'sow' ? 1.05 : o.d.stage === 'grower' ? 0.72 : 0.46;
+            const suckPair = nursing || o.anim === 'suckle' || o.arrive === 'suckle' || o.anim === 'nurse';
+            const rB = o.d.stage === 'sow' ? 1.04 : o.d.stage === 'grower' ? 0.76 : (suckPair ? 0.46 : 0.60);
             const dx2 = rt.x - o.x, dz2 = rt.z - o.z;
             const dist2 = Math.hypot(dx2, dz2);
-            const minD = rA + rB + 0.38;
+            const minD = rA + rB + (suckPair ? 0.18 : 0.40);
             if (dist2 < minD) {
               const nx = dist2 > 0.001 ? dx2 / dist2 : 1, nz = dist2 > 0.001 ? dz2 / dist2 : 0;
-              const push = (minD - dist2) * (d.stage === 'sow' ? 0.15 : 0.52);
+              const push = (minD - dist2) * (d.stage === 'sow' ? 0.12 : 0.68);
               rt.x = clamp(rt.x + nx * push, world.xMin + 1.5, world.xMax - 1.5);
               rt.z = clampZ(rt.z + nz * push);
             }
@@ -438,7 +441,27 @@
       holding: () => (held ? held.d.id : null),
       rename: (id, nm) => { const d = P().list.find((q) => q.id === id); if (!d || !nm) return false; d.name = nm; markDirty(); return true; },
       list: () => pigs, wakeAll: () => pigs.forEach(decide),
-      _nurse: (dur) => { const s0 = sow(); if (!s0) return false; s0.tx = null; faceBellyToView(s0); setAnim(s0, 'nurse', dur || 20); for (const q of pigs) if (q.d.stage === 'piglet') decide(q); return true; },
+      _nurse: (dur, snap) => {
+        const s0 = sow(); if (!s0) return false;
+        s0.tx = null; s0.tz = null;
+        if (snap) {
+          const h = ctx.home();
+          if (h && h.pigsty) { s0.x = h.pigsty.x + 0.55; s0.z = h.pigsty.z + 0.35; }
+        }
+        faceBellyToView(s0); setAnim(s0, 'nurse', dur || 25);
+        for (const q of pigs) {
+          if (q.d.stage !== 'piglet') continue;
+          if (snap) {
+            const t = teat(s0, q);
+            q.x = clamp(t.x, world.xMin + 1.5, world.xMax - 1.5); q.z = clampZ(t.z);
+            q.tx = null; q.tz = null;
+            const sh = s0.heading || 0;
+            q.heading = Math.atan2(-Math.cos(sh), Math.sin(sh));
+            setAnim(q, 'suckle', dur || 25);
+          } else decide(q);
+        }
+        return true;
+      },
       // 검사용
       _hide: () => { const p = P(); return { hide: p.hide ? { x: +p.hide.x.toFixed(2), z: +p.hide.z.toFixed(2) } : null, day: p.hideDay || null, found: p.found || 0 }; },
       _hideReset: () => { const p = P(); p.hideDay = null; p.hide = null; world.setMound(null); markDirty(); },

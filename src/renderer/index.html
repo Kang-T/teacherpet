@@ -62,7 +62,7 @@
         <button data-lamp="0">끔</button><button data-lamp="0.2">24℃</button><button data-lamp="0.4">27℃</button><button data-lamp="0.6">30℃</button><button data-lamp="0.8">33℃</button><button data-lamp="1">36℃</button>
       </div><span id="lampHint"></span></div>
       <div class="stat"><b>🌾 깔짚</b><span class="say" id="bedSay"></span><button class="small primary" id="btnBedding">갈기</button></div>
-      <div class="row tiny"><span>💩 <b id="poopCount">0</b>개</span><button class="small" id="btnFindPoop">🔦 남은 곳 보기</button><span>🧺 달걀 <b id="basketCount">0</b>개</span><button class="small" id="btnSellEggs">팔기</button><span>🪙 <b id="coinCount">0</b></span><button class="small" id="btnMyCode">🐔 내 닭 코드</button><button class="small" id="btnCodeIn">🤝 친구 닭 부르기</button><button class="small" id="btnWhistle">🎵 휘파람</button><button class="small" id="btnToy">🪶 깃털 놀이</button><button class="small" id="btnDex">🔍 도감 <b id="dexCount">0/22</b></button><button class="small hidden" id="btnQuiz">👵 퀴즈 <b id="quizLeft">3</b></button></div>
+      <div class="row tiny"><span>💩 <b id="poopCount">0</b>개</span><button class="small" id="btnFindPoop">🔦 남은 곳 보기</button><span>🧺 달걀 <b id="basketCount">0</b>개</span><button class="small" id="btnSellEggs">팔기</button><span>🪙 <b id="coinCount">0</b></span><button class="small" id="btnMyCode">🐔 내 닭 코드</button><button class="small" id="btnCodeIn">🤝 친구 닭 부르기</button><button class="small" id="btnWhistle">🎵 휘파람</button><button class="small" id="btnToy">🪶 깃털 놀이</button><button class="small" id="btnDex">📔 생태 수첩 <b id="dexCount">—</b></button><button class="small hidden" id="btnQuiz">🐿️ 퀴즈 <b id="quizLeft">3</b></button></div>
       <div class="row tiny"><button class="linky" id="btnMore">⋯ 더 보기</button></div>
       <div id="moreBox" class="hidden">
         <div class="stat"><b>사료</b>
@@ -157,7 +157,7 @@
     <div class="card">
       <h4>🌤️ 오늘의 날씨</h4>
       <p id="wxLine">—</p>
-      <label class="row"><span>우리 반</span>
+      <label class="row"><span>우리 반 (반 번호만)</span>
         <input id="classCode" type="text" inputmode="numeric" maxlength="8" placeholder="5-3" autocomplete="off"></label>
       <p class="tiny">같은 반 친구들과 날씨가 같아져요. 실명·전화번호는 쓰지 말고 반 번호만 적어요. 비워 두면 모두와 같은 날씨예요.<br>이 기기에만 저장되고 인터넷으로 보내지 않아요.</p>
       <div class="btnRow"><button id="btnBrag">오늘 자랑 글 복사</button></div>
@@ -228,6 +228,7 @@
 <div id="askModal" class="ui hidden"><div class="modalCard askCard">
   <p id="askQ"></p>
   <input id="askInput" type="text" autocomplete="off">
+  <p id="askHint" class="tiny askHint hidden"></p>
   <div class="btnRow"><button class="primary" id="askOk">확인</button><button id="askNo">취소</button></div>
 </div></div>
 
@@ -256,13 +257,21 @@
 
 <div id="journalModal" class="ui hidden"><div class="modalCard jCard">
   <div class="jHead">
-    <h3>📔 관찰일지</h3>
+    <h3>📔 우리 반 생태 수첩</h3>
     <div class="jActs">
       <button class="small" id="btnJPrint">🖨️ 인쇄</button>
       <button class="small" id="btnJCopy">📋 글로 복사</button>
       <button class="small" id="closeJournal">닫기</button>
     </div>
   </div>
+  <div class="ecoTabs" role="tablist" aria-label="생태 수첩 분류">
+    <button class="etab on" data-etab="journal" role="tab" aria-selected="true" aria-controls="ecoPaneJournal">📔 관찰일지</button>
+    <button class="etab" data-etab="dex" role="tab" aria-selected="false" aria-controls="ecoPaneDex">🔍 행동 도감 <b id="ecoDexBadge"></b></button>
+    <button class="etab" data-etab="chal" role="tab" aria-selected="false" aria-controls="ecoPaneChal">🌡️ 온도 챌린지</button>
+  </div>
+  <!-- 이름은 화면에서 묻지 않는다 (개인정보 0). 인쇄지에만 손글씨 빈 줄이 나온다. -->
+  <div class="ecoNameLine">우리 반: __________ &nbsp;&nbsp; 이름: ______________________</div>
+  <p class="ecoNotice">🔒 이 수첩은 이 기기에만 저장돼요. 실명·전화번호 대신 별명과 관찰 내용을 적어요.</p>
   <div id="journalList"></div>
 </div></div>
 

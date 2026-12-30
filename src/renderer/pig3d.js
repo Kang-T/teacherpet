@@ -118,7 +118,7 @@
         }
       }
     }
-    let eyeGroup = null;
+    let eyeGroup = null, eyeMesh = null, awakeEyeGeo = null, sleepEyeGeo = null;
     if (useGlb && eyes.length === 2 && window.TP_BATCH && window.TP_BATCH.mergeGlbParts) {
       eyeGroup = new THREE.Group();
       eyeGroup.position.set(0, 0.13 * headK * k, 0.5 * headK * k);
@@ -133,6 +133,35 @@
       if (me) {
         for (const e of eyes) { if (e.parent) e.parent.remove(e); e.geometry.dispose(); e.material.dispose(); }
         eyeGroup.add(me);
+        eyeMesh = me;
+        awakeEyeGeo = me.geometry;
+        // 잠잘 때 평온한 곡선 미소 눈(◡ ◡) — geometry 교체로 드로우콜 +0!
+        if (window.TP_BATCH.mergeColored && THREE.CatmullRomCurve3 && THREE.TubeGeometry) {
+          const sc = headK * k;
+          const arcEntries = [];
+          const arcGeos = [];
+          for (const sx of [-1, 1]) {
+            const cx = sx * 0.27 * sc;
+            const curve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(cx - 0.102 * sc, 0.018 * sc, 0.022 * sc),
+              new THREE.Vector3(cx - 0.054 * sc, -0.018 * sc, 0.062 * sc),
+              new THREE.Vector3(cx, -0.032 * sc, 0.076 * sc),
+              new THREE.Vector3(cx + 0.054 * sc, -0.018 * sc, 0.062 * sc),
+              new THREE.Vector3(cx + 0.102 * sc, 0.018 * sc, 0.022 * sc),
+            ]);
+            const rad = (stage === 'piglet' ? 0.030 : 0.021) * sc;
+            const tg = new THREE.TubeGeometry(curve, 8, rad, 5, false);
+            arcGeos.push(tg);
+            arcEntries.push({ geo: tg, color: 0x261610, matrix: new THREE.Matrix4() });
+          }
+          const sm = window.TP_BATCH.mergeColored(THREE, arcEntries, { roughness: 0.45 });
+          if (sm && sm.geometry) {
+            sleepEyeGeo = sm.geometry;
+            me.userData.extraGeos = [awakeEyeGeo, sleepEyeGeo];
+          }
+          if (sm && sm.material) sm.material.dispose();
+          for (const g0 of arcGeos) g0.dispose();
+        }
       } else {
         head.remove(eyeGroup); eyeGroup = null;
       }
@@ -155,7 +184,9 @@
       st.sit = lerp(st.sit || 0, sitT, 1 - Math.exp(-dt * 4));
       // 옆으로 누우면 몸통 너비(반지름 1.0)가 높이가 된다. 살이 바닥에 조금 눌리게 0.92
       const flopExtra = a === 'flop' ? 0.35 : 0;                // 배를 더 드러낸다
-      roll.rotation.z = st.lie * (Math.PI / 2 + flopExtra) + (a === 'mud' ? Math.sin(st.t * 2.6) * 0.3 * st.lie : 0);
+      const lieAng = a === 'nurse' ? 1.18 : (Math.PI / 2 + flopExtra);
+      const sleepTilt = st.sit * (stage === 'sow' ? 0.22 : 0.08);
+      roll.rotation.z = st.lie * lieAng + sleepTilt + (a === 'mud' ? Math.sin(st.t * 2.6) * 0.3 * st.lie : 0);
       roll.position.y = CY + (0.92 * k - CY) * st.lie - st.sit * 0.5 * k;
       // 다리 — 걸을 때는 번갈아, 누우면 앞다리는 앞으로 뒷다리는 뒤로 편하게 뻗고, 엎드리면 몸 밑에 접는다
       const sw = moving ? Math.sin(st.t * 11 * fast) * 0.55 : 0;
@@ -163,8 +194,8 @@
       legs[0].rotation.x = sw - relax + tuck; legs[1].rotation.x = -sw - relax * 0.8 + tuck;   // 앞다리
       legs[2].rotation.x = -sw + relax - tuck; legs[3].rotation.x = sw + relax * 0.8 - tuck;   // 뒷다리
       // 위쪽 다리(몸의 +x 쪽, 누우면 위로 오는 쪽)는 아래 다리 위로 축 늘어뜨린다 — 공중에 뻣뻣하게 뜨지 않게
-      legs[0].rotation.z = legs[2].rotation.z = st.lie * 0.12;
-      legs[1].rotation.z = legs[3].rotation.z = -st.lie * 0.55;
+      legs[0].rotation.z = legs[2].rotation.z = st.lie * (a === 'nurse' ? 0.28 : 0.12);
+      legs[1].rotation.z = legs[3].rotation.z = -st.lie * (a === 'nurse' ? 0.72 : 0.55);
       legs[1].rotation.x += st.lie * 0.25; legs[3].rotation.x -= st.lie * 0.25;             // 살짝 굽혀 편하게
       if (a === 'flop') { legs[0].rotation.x += Math.sin(st.t * 3) * 0.15; legs[2].rotation.x -= Math.sin(st.t * 3) * 0.15; }   // 배 보이며 발을 까딱
       body.position.y = -CY + (moving ? Math.abs(Math.sin(st.t * 11 * fast)) * 0.06 * k : 0);
@@ -177,7 +208,7 @@
       st.headPitch = lerp(st.headPitch, down, 1 - Math.exp(-dt * 6));
       head.rotation.x = st.headPitch + (a === 'root' ? Math.sin(st.t * 14) * 0.12 : 0) + st.sit * 0.06;
       head.rotation.y = a === 'root' ? Math.sin(st.t * 3) * 0.3 : Math.sin(st.t * 0.7) * 0.08 * (1 - st.lie);
-      head.rotation.z = -st.lie * 0.18;                          // 누우면 머리를 땅에 기댄다
+      head.rotation.z = -st.lie * 0.18 - st.sit * (stage === 'sow' ? 0.14 : 0.05);  // 누우면 머리를 포근히 기댄다
       // 코를 씰룩 — 늘 조금, 냄새 맡을 때 크게
       snout.scale.y = 1 + Math.sin(st.t * (a === 'sniff' || a === 'root' ? 18 : 4)) * 0.06;
       // 귀 — 걸으면 펄럭
@@ -190,10 +221,17 @@
       st.blinkAt -= dt;
       if (st.blinkAt <= 0) { st.blink = 0.15; st.blinkAt = 2.5 + Math.random() * 4; }
       st.blink = Math.max(0, st.blink - dt);
-      const shut = a === 'sleep' ? 0.22 : (st.blink > 0 ? 0.12 : 1);
-      const wide = a === 'sleep' ? 1.24 : 1;
-      if (eyeGroup) { eyeGroup.scale.y = shut; eyeGroup.scale.x = wide; }
-      else for (const e of eyes) { e.scale.y = shut; e.scale.x = wide; }
+      if (eyeMesh && sleepEyeGeo && awakeEyeGeo) {
+        const wantSleep = a === 'sleep';
+        if (wantSleep && eyeMesh.geometry !== sleepEyeGeo) eyeMesh.geometry = sleepEyeGeo;
+        else if (!wantSleep && eyeMesh.geometry !== awakeEyeGeo) eyeMesh.geometry = awakeEyeGeo;
+        eyeGroup.scale.set(1, wantSleep ? 1 : (st.blink > 0 ? 0.12 : 1), 1);
+      } else {
+        const shut = a === 'sleep' ? 0.22 : (st.blink > 0 ? 0.12 : 1);
+        const wide = a === 'sleep' ? 1.24 : 1;
+        if (eyeGroup) { eyeGroup.scale.y = shut; eyeGroup.scale.x = wide; }
+        else for (const e of eyes) { e.scale.y = shut; e.scale.x = wide; }
+      }
       // 진흙 — 몸 색을 흙빛으로
       const mud = Math.max(0, Math.min(1, s.mud || 0));
       if (Math.abs(mud - st.mud) > 0.01) {

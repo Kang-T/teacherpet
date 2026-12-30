@@ -18,14 +18,15 @@
 
     // 7-puff 유기적 수관 — 기둥과 분리해 가을 단풍 틴트가 기둥을 오염시키지 않게 함!
     const puffGeo = new THREE.SphereGeometry(1, 10, 8); tmpGeos.push(puffGeo);
+    // 중성 명암(회백~밝은 크림) 정점 컬러로 구워 SEASON_PAL 곱연산 시 봄 연두·가을 황금주황이 탁해지지 않게 발색!
     const puffs = [
-      [0.0, 3.65, 0.0, 1.55, 1.32, 1.55, 0x62A84D],
-      [-1.08, 3.10, 0.42, 1.08, 0.94, 1.05, 0x529642],
-      [1.06, 3.08, -0.32, 1.10, 0.96, 1.08, 0x599F47],
-      [-0.42, 3.02, -0.98, 1.02, 0.88, 1.00, 0x4E8E3F],
-      [0.45, 3.02, 0.96, 1.05, 0.90, 1.02, 0x69AF52],
-      [0.10, 4.52, 0.08, 1.12, 0.94, 1.10, 0x7BC25C],
-      [-0.42, 4.18, 0.35, 0.86, 0.72, 0.86, 0x86CD64],
+      [0.0, 3.65, 0.0, 1.55, 1.32, 1.55, 0xD6D6D2],
+      [-1.08, 3.10, 0.42, 1.08, 0.94, 1.05, 0xB8B8B4],
+      [1.06, 3.08, -0.32, 1.10, 0.96, 1.08, 0xC6C6C2],
+      [-0.42, 3.02, -0.98, 1.02, 0.88, 1.00, 0xB0B0AC],
+      [0.45, 3.02, 0.96, 1.05, 0.90, 1.02, 0xE2E2DC],
+      [0.10, 4.52, 0.08, 1.12, 0.94, 1.10, 0xF2F2EC],
+      [-0.42, 4.18, 0.35, 0.86, 0.72, 0.86, 0xFCFCF6],
     ];
     for (const [x, y, z, sx, sy, sz, col] of puffs) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
@@ -104,22 +105,17 @@
 
   function buildFieldsAndHills(THREE) {
     const B = g.TP_BATCH;
-    const tmpGeos = [], fieldEntries = [], hillEntries = [];
-    const discGeo = new THREE.CircleGeometry(1, 14); tmpGeos.push(discGeo);
-    const rx = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-    for (const [x, z, r, col] of [[-42, -37, 13, 0x99CF6C], [40, -37, 13, 0x8DC662], [4, -39, 14, 0xA2D476], [-62, -33, 14, 0x8AC260], [64, -33, 14, 0x97CD69]]) {
-      const m = new THREE.Matrix4().makeTranslation(x, 0.005, z).multiply(rx).multiply(new THREE.Matrix4().makeScale(r, r * 0.72, 1));
-      fieldEntries.push({ geo: discGeo, color: col, matrix: m });
-    }
+    const tmpGeos = [], hillEntries = [];
     const moundGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); tmpGeos.push(moundGeo);
+    // 중성 명암 정점 컬러로 구워 SEASON_PAL.hill 곱연산 시 봄 연두·가을 황금·겨울 서리 언덕이 선명하게 발색!
     for (const [x, z, s, sy, col, ft] of [
-      [-48, -46, 25, 2.8, 0x78BD56, 0.08], [-15, -47, 26, 3.2, 0x88CF64, 0.08], [19, -46, 25, 3.0, 0x75BA54, 0.08],
-      [50, -46, 24, 2.7, 0x83C961, 0.08], [-32, -52, 30, 3.7, 0x6DB056, 0.28], [4, -53, 32, 3.9, 0x74B85E, 0.30],
-      [38, -52, 29, 3.6, 0x6EB258, 0.28], [-74, -45, 24, 2.6, 0x76B856, 0.14], [76, -45, 24, 2.7, 0x7DBE5B, 0.14],
+      [-48, -46, 25, 2.8, 0xEAEAE4, 0.05], [-15, -47, 26, 3.2, 0xF2F2EC, 0.05], [19, -46, 25, 3.0, 0xE6E6E0, 0.05],
+      [50, -46, 24, 2.7, 0xECECE6, 0.05], [-32, -52, 30, 3.7, 0xD6D6D2, 0.18], [4, -53, 32, 3.9, 0xDCDCD8, 0.18],
+      [38, -52, 29, 3.6, 0xD8D8D4, 0.18], [-74, -45, 24, 2.6, 0xE0E0DA, 0.10], [76, -45, 24, 2.7, 0xE4E4DE, 0.10],
     ]) {
-      hillEntries.push({ geo: moundGeo, color: fade(THREE, col, ft), matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, -0.8, z), new THREE.Quaternion(), new THREE.Vector3(s, sy, s * 0.32)) });
+      hillEntries.push({ geo: moundGeo, color: fade(THREE, col, ft, 0xF0F4F8), matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, -0.8, z), new THREE.Quaternion(), new THREE.Vector3(s, sy, s * 0.32)) });
     }
-    const fields = new THREE.Group(); fields.add(B.mergeColored(THREE, fieldEntries, { roughness: 0.92 }));
+    const fields = new THREE.Group();
     const hills = new THREE.Group(); hills.add(B.mergeColored(THREE, hillEntries, { roughness: 0.96, fog: false }));
     for (const tg of tmpGeos) tg.dispose();
     return { fields, hills };
@@ -131,8 +127,8 @@
     const entries = [], tmpGeos = [];
     const blobGeo = new THREE.SphereGeometry(1, 10, 7); tmpGeos.push(blobGeo);
     const shrubs = [
-      [-14.5, 4.5, 1.25], [-10.5, 13, 1.0], [13.5, 4.8, 1.2], [10.0, 12.5, 1.3],
-      [-17.2, -4.5, 1.15], [17.2, -5.0, 1.2], [-17.5, -24.0, 1.35], [17.5, -24.5, 1.3],
+      [-14.5, 4.5, 1.25], [-10.5, 13, 1.0], [17.8, 5.2, 1.1], [10.0, 12.5, 1.3],
+      [-17.2, -4.5, 1.15], [24.8, -2.5, 1.05], [-17.5, -24.0, 1.35], [19.4, -28.0, 1.15],
     ];
     for (const [bx, bz, bs] of shrubs) {
       for (const [dx, dy, dz, r, col] of [
@@ -181,13 +177,14 @@
   }
 
   
-  // v3 공용 랜드마크: 오래된 팽나무 + 솔바람 종탑 (mergeColored 단일 메시 + 흔들리는 종 = 최대 +2 드로우콜)
+  // v3 공용 랜드마크: 솔바람 종탑 + 우측 끝 '다음 계절 숲길(연못·온실)' 나무 이정표 (단일 mergeColored + 흔들리는 종 = 총 2 드로우콜)
+  // (종탑 옆 오래된 팽나무는 treesObj InstancedMesh에 편입해 드로우콜 -1 절감 + 계절 틴트·바닥 그림자 자동 적용!)
   function buildLandmark(THREE) {
     const B = g.TP_BATCH;
     const tmpGeos = [];
     const entries = [];
     const box = (w, h, d) => { const geo = new THREE.BoxGeometry(w, h, d); tmpGeos.push(geo); return geo; };
-    const cyl = (rt, rb, h, seg) => { const geo = new THREE.CylinderGeometry(rt, rb, h, seg); tmpGeos.push(geo); return geo; };
+    const cone = (r, h, seg) => { const geo = new THREE.ConeGeometry(r, h, seg); tmpGeos.push(geo); return geo; };
     const sph = (r, w, h) => { const geo = new THREE.SphereGeometry(r, w, h); tmpGeos.push(geo); return geo; };
     const push = (geo, col, ...a) => {
       const [x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1] = a;
@@ -216,29 +213,30 @@
     push(rPlane, roofA, bx, 4.10, bz + 0.56, 0.52, 0, 0);
     push(rPlane, roofB, bx, 4.10, bz - 0.56, -0.52, 0, 0);
     push(box(2.68, 0.20, 0.28), roofB, bx, 4.50, bz);
-    // 종탑 옆 오래된 팽나무 (굵은 둥치 — 수관은 계절 색조 전환용 별도 메시 없이 일체형)
-    const tx = -2.8, tz = -0.7;
-    push(cyl(0.46, 0.82, 3.3, 9), 0x8A5D3B, tx, 1.65, tz);
-    push(cyl(0.18, 0.36, 1.5, 6), 0x7A5130, tx + 0.72, 2.65, tz + 0.2, 0, 0, -0.65);
+
+    // 우측 끝 '다음 계절 숲길(연못·온실 예정)' 나무 이정표 + 이끼 디딤돌 2개 (울타리 밖 확 트인 초원 배치, 드로우콜 +0!)
+    const BELL_WORLD = { x: -9.2, z: -35.0 };
+    const SIGN_WORLD = { x: 17.6, z: -21.2 };
+    const lmx = BELL_WORLD.x, lmz = BELL_WORLD.z;
+    const sx = (SIGN_WORLD.x - lmx) / 0.92, sz = (SIGN_WORLD.z - lmz) / 0.92;
+    const cream = 0xF5E9CE, ink = 0x5B3F28, pondTip = 0x55AED0, greenTip = 0x5DB34F;
+    push(sph(0.48, 7, 5), stoneB, sx, 0.13, sz, 0, 0, 0, 1.30, 0.44, 1.15);
+    push(box(0.28, 2.55, 0.28), woodD, sx, 1.32, sz);
+    push(cone(0.24, 0.26, 4), roofA, sx, 2.70, sz, 0, Math.PI / 4, 0);
+    // 위 화살표 판재 (연못길 방향 + 짙은 먹색 글씨선 힌트)
+    push(box(1.52, 0.38, 0.12), cream, sx + 0.48, 2.18, sz + 0.08, 0, -0.20, 0.03);
+    push(box(0.86, 0.08, 0.14), ink, sx + 0.42, 2.18, sz + 0.09, 0, -0.20, 0.03);
+    push(cone(0.28, 0.40, 4), pondTip, sx + 1.36, 2.20, sz + 0.26, 0, -0.20, -Math.PI / 2);
+    // 아래 화살표 판재 (온실길 방향 + 짙은 먹색 글씨선 힌트)
+    push(box(1.40, 0.36, 0.12), cream, sx + 0.42, 1.66, sz - 0.06, 0, 0.14, -0.02);
+    push(box(0.78, 0.08, 0.14), ink, sx + 0.36, 1.66, sz - 0.05, 0, 0.14, -0.02);
+    push(cone(0.26, 0.38, 4), greenTip, sx + 1.24, 1.65, sz - 0.18, 0, 0.14, -Math.PI / 2);
+    // 숲길로 이어지는 작은 디딤돌 2개
+    push(sph(0.44, 7, 4), stoneA, sx + 1.40, 0.08, sz + 0.72, 0, 0.3, 0, 1.25, 0.28, 0.95);
+    push(sph(0.38, 7, 4), stoneB, sx + 2.45, 0.07, sz + 1.28, 0, -0.2, 0, 1.15, 0.26, 0.90);
 
     const staticMesh = B.mergeColored(THREE, entries, { roughness: 0.84, metalness: 0 });
     for (const tg of tmpGeos) tg.dispose();
-
-    // 계절 틴트가 자연스럽게 걸리는 팽나무 풍성한 잎 (기존 trees 머티리얼과 색조 공유 → 별도 드로우콜 최소)
-    const leafGeos = [];
-    const lEntries = [];
-    const puff = sph(1, 9, 7); leafGeos.push(puff);
-    for (const [dx, dy, dz, sx, sy, sz, col] of [
-      [0.0, 4.3, 0.0, 1.95, 1.52, 1.85, 0x5CA44A],
-      [-1.35, 3.8, 0.45, 1.32, 1.08, 1.25, 0x4E9240],
-      [1.32, 3.8, -0.25, 1.28, 1.04, 1.20, 0x569C46],
-      [-0.45, 5.15, 0.15, 1.35, 1.08, 1.30, 0x78C05A],
-      [0.55, 4.95, 0.40, 1.12, 0.92, 1.10, 0x83C962],
-    ]) {
-      lEntries.push({ geo: puff, color: col, matrix: new THREE.Matrix4().compose(new THREE.Vector3(tx + dx, dy, tz + dz), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)) });
-    }
-    const canopyMesh = B.mergeColored(THREE, lEntries, { roughness: 0.86, metalness: 0 });
-    for (const tg of leafGeos) tg.dispose();
 
     // 수업 종 — 잔잔하게 흔들리는 황동 종 (1 드로우콜)
     const bellPivot = new THREE.Group();
@@ -250,14 +248,14 @@
     bellPivot.add(bell);
 
     const grp = new THREE.Group();
-    grp.add(staticMesh, canopyMesh, bellPivot);
-    grp.position.set(-10.8, 0, -33.2);
+    grp.add(staticMesh, bellPivot);
+    grp.position.set(lmx, 0, lmz);
     grp.scale.setScalar(0.92);
-    return { grp, canopyMat: canopyMesh.material, bellPivot };
+    return { grp, bellPivot };
   }
 
   function build(THREE, scene, YARD) {
-    const texGrassFar = g.TP_TEX ? g.TP_TEX.grass(THREE, 90) : null;
+    const texGrassFar = g.TP_TEX ? g.TP_TEX.grass(THREE, 24, 10) : null;
     const yardTex = {
       coop: g.TP_TEX ? g.TP_TEX.yardGround(THREE, 'coop') : null,
       pig: g.TP_TEX ? g.TP_TEX.yardGround(THREE, 'pig') : null,
@@ -290,7 +288,11 @@
     for (let i = 0; i < 46; i++) {
       const x = -YARD.w / 2 + 1.6 + Math.random() * (YARD.w - 3.2);
       const z = -YARD.d + 1.6 + Math.random() * (YARD.d - 2.8);
-      if (Math.abs(x) < 7.0 && z > -20.2 && z < -5.8) continue;
+      if (Math.abs(x) < 7.2 && z > -20.8 && z < -5.8) continue;
+      if (Math.abs(x) < 4.2 && z > -7.8) continue;
+      if (x < -6.2 && z < -16.2) continue;
+      if (x > -9.2 && x < 1.5 && z > -22.2 && z < -9.5) continue;
+      if (x > 4.8 && z > -22.0 && z < -12.0) continue;
       if (Math.hypot(x - 1.6, z + 9.8) < 3.6) continue;
       const midness = 1 - Math.min(1, Math.hypot(x / (YARD.w / 2), (z + YARD.d / 2) / (YARD.d / 2)));
       if (Math.random() < midness * 0.75) continue;
@@ -357,9 +359,9 @@
     root.add(fields, hills);
 
     const treesObj = buildTreeInstanced(THREE, [
-      [-22, -19, 1.06], [-26, -33, 1.14], [23, -19, 1.06], [27, -33, 1.16],
-      [-19.2, -33, 1.06], [14.8, -34, 1.05], [-36, -12, 1.22], [37, -11, 1.20],
-      [-21, 5, 1.04], [22, 6, 1.06],
+      [-28.5, -18, 1.04], [-33.5, -34, 1.12], [28.5, -18, 1.04], [33.5, -34, 1.14],
+      [-20.8, -34.5, 1.04], [-13.4, -35.6, 1.20], [14.8, -35, 1.05], [-43.0, -13, 1.16],
+      [43.0, -12, 1.16], [-21, 5, 1.04], [22, 6, 1.06],
     ]);
     const trees = treesObj.inst;
     root.add(trees);
@@ -434,17 +436,18 @@
     }
     function setCamDist(D) { camD = D; applyFog(); }
     const SEASON_PAL = {
-      spring: { ground: 0x84C960, patch: 0xFFFFFF, tree: 0xFFFFFF, hill: 0xFFFFFF, tuft: 0x5CA844, canopy: 0xFFFFFF },
-      summer: { ground: 0x74BC54, patch: 0xF2FAEE, tree: 0xDCF2D2, hill: 0xDDF0D6, tuft: 0x48943A, canopy: 0xDCF2D2 },
-      autumn: { ground: 0xC6B25E, patch: 0xF8EED2, tree: 0xFF9F4A, hill: 0xE8CF92, tuft: 0xB88738, canopy: 0xFF8C3B },
-      winter: { ground: 0x99BA9E, patch: 0xE6F1ED, tree: 0xB7D2CE, hill: 0xCBE0DF, tuft: 0x6E957C, canopy: 0xB7D2CE },
+      spring: { ground: 0x84C960, patch: 0xFFFFFF, tree: 0x80D252, hill: 0x86CA62, tuft: 0x5CA844, front: 0xFFFFFF },
+      summer: { ground: 0x74BC54, patch: 0xF2FAEE, tree: 0x4EA342, hill: 0x72B852, tuft: 0x48943A, front: 0xF2FAEE },
+      autumn: { ground: 0xD2A64C, patch: 0xF0BC72, tree: 0xF59632, hill: 0xCFA04E, tuft: 0xC48430, front: 0xFFA347 },
+      winter: { ground: 0x9BC6A4, patch: 0xEEF5F2, tree: 0x5E9E82, hill: 0xA8CEBE, tuft: 0x629678, front: 0xE2F0EC },
     };
     function applySeasonTint() {
       const sp = SEASON_PAL[curSeason] || SEASON_PAL.spring;
       if (treesObj.mat) treesObj.mat.color.setHex(sp.tree);
-      if (landmark && landmark.canopyMat) landmark.canopyMat.color.setHex(sp.canopy);
       const hMesh = hills.children && hills.children[0];
       if (hMesh && hMesh.material) hMesh.material.color.setHex(sp.hill);
+      const fMesh = front.children && front.children[0];
+      if (fMesh && fMesh.material) fMesh.material.color.setHex(sp.front);
       if (!customGround) {
         ground.material.color.setHex(sp.ground);
         patchMat.color.setHex(sp.patch);
@@ -476,6 +479,7 @@
       }
     }
 
+    applySeasonTint();
     setZone('coop');
     return { root, parts: { ground, patch, fence, trees, fields, hills, front, flowers, tufts, landmark: landmark.grp }, setGround, setZone, setSkyTone, setCamDist, setWind: (w) => { wind = w; }, setSeason, setBellRinging, setLowDetail, tick };
   }
