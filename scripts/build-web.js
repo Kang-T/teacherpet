@@ -101,10 +101,10 @@ fs.copyFileSync(path.join(WEB, 'web-ui.js'), path.join(OUT, 'web-ui.js'));
 
 // ---- PWA ----
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
-  name: '티처펫 — 우리 반 닭 키우기', short_name: '티처펫',
+  name: '티처펫 · 학교 뒤 숲마당', short_name: '티처펫',
   start_url: './', display: 'standalone', orientation: 'landscape',
   background_color: '#8FC7F5', theme_color: '#8FC7F5', lang: 'ko',
-  description: '알에서 암탉·수탉까지, 닭의 한살이를 우리 반이 함께 키웁니다.',
+  description: '학교 담장 뒤 작은 생태 숲마당에서 닭·돼지·퇴비 텃밭을 함께 돌보며 관찰하는 수업용 3D 웹앱입니다.',
   icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
 }, null, 2));
 fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(OUT, 'icon.png'));

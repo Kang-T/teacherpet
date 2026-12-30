@@ -11,7 +11,8 @@
     };
   }
 
-  function makeTex(THREE, key, size, drawFn, repeatX, repeatY, clampEdge) {
+  function makeTex(...a) {
+    const [THREE, key, size, drawFn, repeatX, repeatY, clampEdge] = a;
     if (cache.has(key)) return cache.get(key);
     const c = document.createElement('canvas');
     c.width = size; c.height = size;
@@ -27,14 +28,15 @@
     return tex;
   }
 
-  function grass(THREE, repeat) {
-    const k = `grass_${repeat || 1}`;
+  function grass(THREE, repeatX, repeatY) {
+    const rx = repeatX || 1, ry = repeatY || rx;
+    const k = `grass_${rx}_${ry}`;
     return makeTex(THREE, k, 256, (ctx, w, h) => {
       const r = rng(104729);
       ctx.fillStyle = '#F7FBF1';
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 65; i++) {
-        ctx.fillStyle = r() > 0.45 ? 'rgba(218, 238, 194, 0.46)' : 'rgba(255, 255, 238, 0.44)';
+        ctx.fillStyle = r() > 0.45 ? 'rgba(220, 238, 198, 0.17)' : 'rgba(252, 252, 236, 0.15)';
         ctx.beginPath();
         ctx.ellipse(r() * w, r() * h, 14 + r() * 26, 10 + r() * 18, r() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
@@ -42,13 +44,13 @@
       ctx.lineWidth = 1.6;
       for (let i = 0; i < 95; i++) {
         const x = r() * w, y = r() * h;
-        ctx.strokeStyle = r() > 0.5 ? 'rgba(130, 178, 102, 0.30)' : 'rgba(205, 232, 165, 0.34)';
+        ctx.strokeStyle = r() > 0.5 ? 'rgba(130, 178, 102, 0.16)' : 'rgba(205, 232, 165, 0.18)';
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.quadraticCurveTo(x + (r() - 0.5) * 8, y - 7, x + (r() - 0.5) * 10, y - 12);
         ctx.stroke();
       }
-    }, repeat || 1, repeat || 1, false);
+    }, rx, ry, false);
   }
 
   // 부드러운 원형 그림자 데칼 (실시간 그림자 OFF 상태에서 접지감 확보)
@@ -83,107 +85,148 @@
     }, 1, 1, true);
   }
 
-  // 구역별 512x512 손그림 수채 마당 지면 (자연스럽게 번진 흙길·자갈·잔디)
+  function paintDirtStroke(...a) {
+    const [ctx, drawPath, width, colorA, colorB] = a;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [col, w, a] of [[colorB, width + 32, 0.26], [colorB, width + 14, 0.48], [colorA, width, 0.90]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.globalAlpha = a; drawPath(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function paintDirtPatch(ctx, spec) {
+    const { cx, cy, rx, ry, rot } = spec;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0);
+    const gr = ctx.createRadialGradient(0, 0, Math.min(rx, ry) * 0.2, 0, 0, Math.max(rx, ry));
+    gr.addColorStop(0, 'rgba(222, 194, 152, 0.92)'); gr.addColorStop(0.68, 'rgba(216, 186, 144, 0.72)'); gr.addColorStop(1, 'rgba(216, 186, 144, 0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function paintZonePaths(...a) {
+    const [ctx, zName, w, h, r] = a;
+    const fy = (t) => h * (t * 0.855);
+    if (zName === 'coop') {
+      paintDirtStroke(ctx, () => { ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.02); ctx.bezierCurveTo(w * 0.50, h * 0.82, w * 0.47, fy(0.72), w * 0.30, fy(0.56)); ctx.bezierCurveTo(w * 0.20, fy(0.49), w * 0.16, fy(0.36), w * 0.16, fy(0.24)); }, 64, '#E5C694', '#CAA370');
+      paintDirtStroke(ctx, () => { ctx.beginPath(); ctx.moveTo(w * 0.38, fy(0.62)); ctx.quadraticCurveTo(w * 0.60, fy(0.60), w * 0.80, fy(0.44)); }, 40, '#E5C694', '#CAA370');
+      paintDirtPatch(ctx, { cx: w * 0.18, cy: fy(0.24), rx: 96, ry: 53, rot: -0.18 });
+      paintDirtPatch(ctx, { cx: w * 0.34, cy: fy(0.56), rx: 76, ry: 45, rot: 0.12 });
+    } else if (zName === 'pig') {
+      paintDirtStroke(ctx, () => { ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.02); ctx.bezierCurveTo(w * 0.50, h * 0.86, w * 0.50, fy(0.74), w * 0.48, fy(0.54)); }, 76, '#DFBF8C', '#C49B66');
+      paintDirtPatch(ctx, { cx: w * 0.48, cy: fy(0.50), rx: 175, ry: 101, rot: 0 });
+      paintDirtPatch(ctx, { cx: w * 0.68, cy: fy(0.64), rx: 95, ry: 58, rot: -0.2 });
+    } else {
+      paintDirtStroke(ctx, () => { ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.02); ctx.bezierCurveTo(w * 0.50, h * 0.88, w * 0.48, fy(0.80), w * 0.50, fy(0.68)); }, 56, '#E4C28E', '#C69D68');
+      paintDirtPatch(ctx, { cx: w * 0.50, cy: fy(0.52), rx: 144, ry: 82, rot: -0.05 });
+      paintDirtPatch(ctx, { cx: w * 0.35, cy: fy(0.49), rx: 92, ry: 58, rot: 0.16 });
+      paintDirtPatch(ctx, { cx: w * 0.66, cy: fy(0.50), rx: 94, ry: 60, rot: -0.18 });
+      paintDirtPatch(ctx, { cx: w * 0.50, cy: fy(0.61), rx: 88, ry: 48, rot: 0.08 });
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2 + (r() - 0.5) * 0.25;
+        const px = w * 0.50 + Math.cos(a) * w * (0.28 + r() * 0.07);
+        const py = fy(0.52) + Math.sin(a) * h * (0.14 + r() * 0.05);
+        ctx.fillStyle = r() > 0.5 ? 'rgba(220, 190, 142, 0.32)' : 'rgba(136, 198, 94, 0.26)';
+        ctx.beginPath(); ctx.ellipse(px, py, 6 + r() * 12, 4 + r() * 8, r() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const [sx, sy, sr] of [[0.50, 0.88, 8], [0.47, 0.79, 7], [0.53, 0.73, 7.5]]) {
+        ctx.fillStyle = 'rgba(196, 182, 158, 0.48)';
+        ctx.beginPath(); ctx.ellipse(w * sx, fy(sy), sr * 1.05, sr * 0.58, (r() - 0.5) * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // 문 밖 전경 끝단을 자연스러운 흙 알갱이·수채 점묘로 서서히 풀어 줌 (단차·타원 경계 0)
+    for (let i = 0; i < 42; i++) {
+      const t = r();
+      const px = w * 0.50 + (r() - 0.5) * w * (0.14 + t * 0.10);
+      const py = h * (0.84 + t * 0.15);
+      const rad = 4 + r() * 11;
+      ctx.fillStyle = r() > 0.45 ? `rgba(218, 186, 138, ${(0.28 * (1 - t)).toFixed(2)})` : `rgba(146, 202, 102, ${(0.24 * t).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(px, py, rad * 1.3, rad * 0.85, r() * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function paintYardDetails(...a) {
+    const [ctx, w, h, r, zName] = a;
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = r() > 0.5 ? 'rgba(168, 140, 102, 0.24)' : 'rgba(255, 248, 228, 0.30)';
+      ctx.beginPath(); ctx.arc(r() * w, r() * h, 1.4 + r() * 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 150; i++) {
+      const x = r() * w, y = r() * h;
+      if (zName === 'garden' && Math.hypot((x - w * 0.50) / (w * 0.35), (y - h * 0.445) / (h * 0.25)) < 1.0) continue;
+      if (Math.abs(x - w * 0.50) < w * 0.11 && y > h * 0.58) continue;
+      ctx.strokeStyle = r() > 0.45 ? 'rgba(82, 144, 56, 0.36)' : 'rgba(138, 198, 92, 0.32)';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 7, y - 8 - r() * 6); ctx.stroke();
+    }
+    for (let i = 0; i < 34; i++) {
+      const x = r() * w, y = r() * h;
+      if (Math.hypot((x - w * 0.5) / (w * 0.5), (y - h * 0.5) / (h * 0.5)) < 0.55) continue;
+      ctx.fillStyle = r() > 0.35 ? 'rgba(255, 253, 240, 0.78)' : 'rgba(255, 224, 118, 0.72)';
+      ctx.beginPath(); ctx.arc(x, y, 2.2 + r() * 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(242, 180, 56, 0.85)'; ctx.beginPath(); ctx.arc(x, y, 1.0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function paintYardBase(...a) {
+    const [ctx, zName, w, h, r] = a;
+    ctx.fillStyle = zName === 'pig' ? '#8ECA68' : zName === 'garden' ? '#84C960' : '#88CC64';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(66, 114, 48, 0.22)'; ctx.lineWidth = 18; ctx.strokeRect(18, 18, w - 36, h - 36);
+    for (let i = 0; i < 110; i++) {
+      const cx = r() * w, cy = r() * h, rad = 26 + r() * 58;
+      const gr = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+      gr.addColorStop(0, r() > 0.46 ? 'rgba(180, 226, 128, 0.44)' : 'rgba(112, 178, 86, 0.30)');
+      gr.addColorStop(1, 'rgba(144, 209, 107, 0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   function yardGround(THREE, zone) {
     const zName = (zone === 'pig' || zone === 'garden') ? zone : 'coop';
     return makeTex(THREE, `yard_${zName}`, 512, (ctx, w, h) => {
       const r = rng(zName === 'coop' ? 1111 : zName === 'pig' ? 2222 : 3333);
-      // 진짜 수채 잔디 베이스 (흰색 머티리얼과 곱해 흙길의 따뜻한 황토색 보존!)
-      ctx.fillStyle = zName === 'pig' ? '#95CF70' : zName === 'garden' ? '#8BD068' : '#90D16B';
-      ctx.fillRect(0, 0, w, h);
+      paintYardBase(ctx, zName, w, h, r);
+      paintZonePaths(ctx, zName, w, h, r);
+      paintYardDetails(ctx, w, h, r, zName);
+      // 하단·외곽을 부드럽게 알파 페더링해 원경 풀밭과 직선 경계 없이 융합
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      const mg = ctx.createLinearGradient(0, 0, 0, h);
+      mg.addColorStop(0, 'rgba(0,0,0,0.92)'); mg.addColorStop(0.80, 'rgba(0,0,0,1)'); mg.addColorStop(0.94, 'rgba(0,0,0,0.42)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = mg; ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }, 1, 1, true);
+  }
 
-      // 수채 명암 얼룩 (햇살 밝은 연두 + 부드러운 녹색 그늘)
-      for (let i = 0; i < 110; i++) {
-        const cx = r() * w, cy = r() * h;
-        const rad = 26 + r() * 58;
-        const gr = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
-        const warm = r() > 0.46;
-        gr.addColorStop(0, warm ? 'rgba(180, 226, 128, 0.44)' : 'rgba(112, 178, 86, 0.30)');
-        gr.addColorStop(1, 'rgba(144, 209, 107, 0)');
-        ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+  function mudSheen(THREE) {
+    return makeTex(THREE, 'mudSheen', 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const r = rng(7721);
+      const cx = w * 0.5, cy = h * 0.5;
+      // 비정형 수채화 젖은 진흙 가장자리 (균일 RingGeometry 대체 → 드로우콜 -1)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + (r() - 0.5) * 0.35;
+        const ox = cx + Math.cos(a) * w * (0.12 + r() * 0.07);
+        const oy = cy + Math.sin(a) * h * (0.11 + r() * 0.06);
+        const rad = w * (0.24 + r() * 0.09);
+        const eg = ctx.createRadialGradient(ox, oy, rad * 0.2, ox, oy, rad);
+        eg.addColorStop(0, 'rgba(84, 56, 34, 0.34)');
+        eg.addColorStop(0.7, 'rgba(98, 68, 42, 0.16)');
+        eg.addColorStop(1, 'rgba(98, 68, 42, 0)');
+        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ox, oy, rad, 0, Math.PI * 2); ctx.fill();
       }
-
-      // 흙길 그리기 헬퍼 (페더 경계 + 흙색 얼룩 + 작은 자갈)
-      function paintDirtStroke(drawPath, width, colorA, colorB) {
-        ctx.save();
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = colorB; ctx.lineWidth = width + 32;
-        ctx.globalAlpha = 0.26; drawPath(); ctx.stroke();
-        ctx.strokeStyle = colorB; ctx.lineWidth = width + 14;
-        ctx.globalAlpha = 0.48; drawPath(); ctx.stroke();
-        ctx.strokeStyle = colorA; ctx.lineWidth = width;
-        ctx.globalAlpha = 0.90; drawPath(); ctx.stroke();
-        ctx.restore();
-      }
-      function paintDirtPatch(cx, cy, rx, ry, rot) {
-        ctx.save();
-        ctx.translate(cx, cy); ctx.rotate(rot || 0);
-        const gr = ctx.createRadialGradient(0, 0, Math.min(rx, ry) * 0.2, 0, 0, Math.max(rx, ry));
-        gr.addColorStop(0, 'rgba(222, 194, 152, 0.92)');
-        gr.addColorStop(0.68, 'rgba(216, 186, 144, 0.72)');
-        gr.addColorStop(1, 'rgba(216, 186, 144, 0)');
-        ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-
-      if (zName === 'coop') {
-        // 앞문 → 닭장·보온등·모이통·모래밭으로 자연스럽게 흐르는 곡선 흙길
-        paintDirtStroke(() => {
-          ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.0);
-          ctx.bezierCurveTo(w * 0.50, h * 0.78, w * 0.44, h * 0.66, w * 0.30, h * 0.56);
-          ctx.bezierCurveTo(w * 0.20, h * 0.49, w * 0.16, h * 0.36, w * 0.16, h * 0.24);
-        }, 66, '#E5C694', '#CAA370');
-        paintDirtStroke(() => {
-          ctx.beginPath(); ctx.moveTo(w * 0.38, h * 0.62);
-          ctx.quadraticCurveTo(w * 0.60, h * 0.60, w * 0.80, h * 0.44);
-        }, 42, '#E5C694', '#CAA370');
-        paintDirtPatch(w * 0.18, h * 0.24, 96, 62, -0.18);
-        paintDirtPatch(w * 0.34, h * 0.56, 76, 52, 0.12);
-      } else if (zName === 'pig') {
-        // 돼지 우리 전용 — 앞문에서 우리 중앙·여물통·진흙탕으로 넓게 열린 흙마당
-        paintDirtStroke(() => {
-          ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.0);
-          ctx.quadraticCurveTo(w * 0.50, h * 0.76, w * 0.48, h * 0.54);
-        }, 80, '#DFBF8C', '#C49B66');
-        paintDirtPatch(w * 0.48, h * 0.50, 175, 118, 0);
-        paintDirtPatch(w * 0.68, h * 0.64, 95, 68, -0.2);
-      } else {
-        // 퇴비 텃밭 전용 — 정원 중앙 상자 주변을 빙 둘러싼 아기자기한 오솔길
-        paintDirtStroke(() => {
-          ctx.beginPath(); ctx.moveTo(w * 0.50, h * 1.0);
-          ctx.quadraticCurveTo(w * 0.48, h * 0.82, w * 0.50, h * 0.68);
-        }, 64, '#E5C694', '#CAA370');
-        paintDirtPatch(w * 0.50, h * 0.52, 185, 128, 0);
-        // 작은 천연 디딤돌(둥글고 부드러운 톤)
-        ctx.fillStyle = 'rgba(202, 196, 182, 0.72)';
-        for (const [sx, sy, sr] of [[0.50, 0.90, 18], [0.47, 0.80, 16], [0.52, 0.72, 17], [0.38, 0.70, 14], [0.62, 0.70, 15]]) {
-          ctx.beginPath(); ctx.ellipse(w * sx, h * sy, sr * 1.2, sr * 0.78, (r() - 0.5) * 0.4, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-
-      // 미세한 흙 자갈 & 잔디 붓터치
-      for (let i = 0; i < 120; i++) {
-        ctx.fillStyle = r() > 0.5 ? 'rgba(168, 140, 102, 0.24)' : 'rgba(255, 248, 228, 0.30)';
-        ctx.beginPath(); ctx.arc(r() * w, r() * h, 1.4 + r() * 2.4, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.lineWidth = 1.8;
-      for (let i = 0; i < 150; i++) {
-        const x = r() * w, y = r() * h;
-        ctx.strokeStyle = r() > 0.45 ? 'rgba(82, 144, 56, 0.36)' : 'rgba(138, 198, 92, 0.32)';
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 7, y - 8 - r() * 6); ctx.stroke();
-      }
-      // 가장자리 작은 클로버·데이지 물감 점 (드로우콜 0!)
-      for (let i = 0; i < 34; i++) {
-        const x = r() * w, y = r() * h;
-        const edgeDist = Math.hypot((x - w * 0.5) / (w * 0.5), (y - h * 0.5) / (h * 0.5));
-        if (edgeDist < 0.55) continue;
-        ctx.fillStyle = r() > 0.35 ? 'rgba(255, 253, 240, 0.78)' : 'rgba(255, 224, 118, 0.72)';
-        ctx.beginPath(); ctx.arc(x, y, 2.2 + r() * 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(242, 180, 56, 0.85)';
-        ctx.beginPath(); ctx.arc(x, y, 1.0, 0, Math.PI * 2); ctx.fill();
-      }
+      // 웅덩이 안쪽 깊은 음영 테두리(침강감) + 수채화 파스텔 하늘 반사광
+      const rim = ctx.createRadialGradient(cx, cy, w * 0.14, cx, cy, w * 0.44);
+      rim.addColorStop(0, 'rgba(36, 20, 9, 0.22)');
+      rim.addColorStop(0.68, 'rgba(30, 16, 7, 0.52)');
+      rim.addColorStop(0.80, 'rgba(24, 12, 4, 0.86)');
+      rim.addColorStop(0.92, 'rgba(68, 42, 22, 0.42)');
+      rim.addColorStop(1, 'rgba(68, 42, 22, 0)');
+      ctx.fillStyle = rim; ctx.fillRect(0, 0, w, h);
+      const gl = ctx.createRadialGradient(cx - w * 0.09, cy - h * 0.08, 3, cx - w * 0.07, cy - h * 0.06, w * 0.27);
+      gl.addColorStop(0, 'rgba(232, 246, 255, 0.80)');
+      gl.addColorStop(0.38, 'rgba(196, 228, 250, 0.42)');
+      gl.addColorStop(0.75, 'rgba(168, 206, 234, 0.14)');
+      gl.addColorStop(1, 'rgba(168, 206, 234, 0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.ellipse(cx - w * 0.06, cy - h * 0.05, w * 0.27, h * 0.16, -0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(226, 244, 255, 0.48)'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.ellipse(cx + w * 0.04, cy + h * 0.04, w * 0.22, h * 0.13, 0.10, 0.3, 2.6); ctx.stroke();
+      ctx.strokeStyle = 'rgba(226, 244, 255, 0.34)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(cx - w * 0.08, cy - h * 0.04, w * 0.14, h * 0.08, -0.15, 3.4, 5.5); ctx.stroke();
     }, 1, 1, true);
   }
 
@@ -261,5 +304,5 @@
     }, 2, 2, false);
   }
 
-  global.TP_TEX = { grass, shadowSoft, shadowRect, yardGround, wood, roofTiles, straw, dirt };
+  global.TP_TEX = { grass, shadowSoft, shadowRect, yardGround, wood, roofTiles, straw, dirt , mudSheen };
 })(typeof window !== 'undefined' ? window : globalThis);

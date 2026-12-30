@@ -18,11 +18,11 @@ BELLY = BC.hex_rgba(0xFDE0DC)
 SNOUT = BC.hex_rgba(0xF19896)
 NOSTRIL = BC.hex_rgba(0x6E3733)
 HOOF = BC.hex_rgba(0x5E3C32)
-EAR_INNER = BC.hex_rgba(0xF29FA8)
+EAR_INNER = BC.hex_rgba(0xF7A4AE)
 EYE_DARK = BC.hex_rgba(0x2B1912)
 EYE_GLINT = (1.0, 0.99, 0.97, 1.0)
-CHEEK = BC.hex_rgba(0xF58FA0)
-SPOT_BROWN = BC.hex_rgba(0x9E6F58)
+CHEEK = BC.hex_rgba(0xF26D8A)
+SPOT_BROWN = BC.hex_rgba(0x885334)
 
 
 def lerp(a, b, t):
@@ -41,9 +41,10 @@ def spot_weight(x, y, z, spots):
 def build_torso(mat, spotted=False):
     bm = bmesh.new()
     spots = [
-        (0.42, 1.65, -0.35, 0.56),
-        (-0.55, 1.48, 0.45, 0.46),
-        (0.10, 1.52, -1.05, 0.42),
+        (0.46, 1.66, -0.30, 0.64),
+        (-0.56, 1.48, 0.46, 0.54),
+        (0.12, 1.54, -1.02, 0.50),
+        (0.54, 1.36, 0.52, 0.44),
     ] if spotted else []
 
     def chubby_pig(x, y, z, _th, _ph):
@@ -103,7 +104,7 @@ def build_skull_merged(mat, spotted=False):
 
     attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
     verts = mesh.vertices
-    head_spots = [(0.34, 0.38, 0.12, 0.36)] if spotted else []
+    head_spots = [(0.34, 0.36, 0.18, 0.40), (-0.36, 0.28, 0.22, 0.28)] if spotted else []
     for pi, poly in enumerate(mesh.polygons):
         fi = face_idxs[pi]
         if fi > 0 and fi < len(pal):
@@ -116,12 +117,12 @@ def build_skull_merged(mat, spotted=False):
             tx, ty, tz = v.x, v.z, -v.y
             c = PINK
             for sx in (-1, 1):
-                dx = (tx - sx * 0.38) / 0.18
-                dy = (ty + 0.08) / 0.14
-                dz = (tz - 0.40) / 0.24
+                dx = (tx - sx * 0.36) / 0.23
+                dy = (ty + 0.06) / 0.17
+                dz = (tz - 0.44) / 0.28
                 d = math.sqrt(dx * dx + dy * dy + dz * dz)
-                if d < 1.0 and tz > 0.18:
-                    c = lerp(c, CHEEK, ((1.0 - d) ** 1.5) * 0.65)
+                if d < 1.0 and tz > 0.16:
+                    c = lerp(c, CHEEK, ((1.0 - d) ** 1.15) * 0.94)
             if head_spots:
                 sw = spot_weight(tx, ty, tz, head_spots)
                 if sw > 0:

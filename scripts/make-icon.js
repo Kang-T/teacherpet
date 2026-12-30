@@ -39,13 +39,15 @@ function png(width, height, rgba) {
   ]);
 }
 
-function render(size, s, ox, oy, drawFn, bg, mono) {
+function render(...a) {
+  const [size, s, ox, oy, drawFn, bg, mono] = a;
   const buf = Buffer.alloc(size * size * 4);
   if (bg) {
     const c = hex(bg);
     for (let i = 0; i < size * size; i++) buf.set(c, i * 4);
   }
-  const P = SP.painter((x, y, w, h, color) => {
+  const P = SP.painter((...pa) => {
+    const [x, y, w, h, color] = pa;
     const c = mono ? [0, 0, 0, 255] : hex(color);
     for (let yy = 0; yy < h * s; yy++) for (let xx = 0; xx < w * s; xx++) {
       const px = ox + x * s + xx, py = oy + y * s + yy;
@@ -72,7 +74,8 @@ const opts = { anim: 'idle', f: 0, t: 0, blink: false, happy: true, adult: false
     if (d < r - 10) buf.set(bgc, (y * size + x) * 4);
     else if (d < r) buf.set(edge, (y * size + x) * 4);
   }
-  const P = SP.painter((x, y, w, h, color) => {
+  const P = SP.painter((...pa) => {
+    const [x, y, w, h, color] = pa;
     const c = hex(color);
     const ox = (size - SP.W * s) / 2, oy = (size - SP.H * s) / 2 + 10;
     for (let yy = 0; yy < h * s; yy++) for (let xx = 0; xx < w * s; xx++) {

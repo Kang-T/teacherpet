@@ -8,7 +8,8 @@
     pigsty: 'pig', trough: 'pig', wallow: 'pig',
     garden: 'garden',
   };
-  function drawSkyAndYard(ctx, world, W, H, skyHex) {
+  function drawSkyAndYard(...a) {
+    const [ctx, world, W, H, skyHex] = a;
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, skyHex);
     grad.addColorStop(0.42, '#DFF2FC');
@@ -37,14 +38,42 @@
     ctx.stroke();
   }
 
-  function drawBlob(ctx, x, y, rx, ry) {
+  function drawBlob(...a) {
+    const [ctx, x, y, rx, ry] = a;
     ctx.fillStyle = 'rgba(36, 66, 26, 0.22)';
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  function drawProp2D(ctx, name, obj, sx, sy, u) {
+  function drawGarden2D(...a) {
+    const [ctx, obj, sx, sy, u] = a;
+    drawBlob(ctx, sx - u * 0.3, sy + u * 0.2, u * 2.2, u * 0.75);
+    ctx.fillStyle = '#8D6239'; ctx.fillRect(sx - u * 2.4, sy - u * 1.05, u * 0.95, u * 1.05);
+    ctx.fillStyle = '#5A3B23'; ctx.fillRect(sx - u * 2.32, sy - u * 1.12, u * 0.79, u * 0.2);
+    ctx.fillStyle = '#B98552'; ctx.fillRect(sx - u * 1.25, sy - u * 0.55, u * 2.5, u * 0.9);
+    ctx.fillStyle = '#6B4A2E'; ctx.fillRect(sx - u * 1.1, sy - u * 0.45, u * 2.2, u * 0.68);
+    const st = (obj.userData && obj.userData.stage) || 0;
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) {
+      const cx = sx + c * u * 0.62, cy = sy - u * 0.14 + r * u * 0.18;
+      if (st === 1) { ctx.fillStyle = '#8AD15E'; ctx.beginPath(); ctx.arc(cx, cy, u * 0.11, 0, Math.PI * 2); ctx.fill(); }
+      else if (st === 2) { ctx.fillStyle = '#58B24B'; ctx.beginPath(); ctx.arc(cx, cy - u * 0.05, u * 0.18, 0, Math.PI * 2); ctx.fill(); }
+      else if (st >= 3) { ctx.fillStyle = r === 1 ? '#F28C38' : '#56B84D'; ctx.beginPath(); ctx.arc(cx, cy - u * 0.08, u * 0.23, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  function drawPigsty2D(...a) {
+    const [ctx, sx, sy, u] = a;
+    ctx.strokeStyle = '#A97848'; ctx.lineWidth = Math.max(2, u * 0.14);
+    ctx.strokeRect(sx - u * 2.6, sy - u * 1.9, u * 5.4, u * 2.3);
+    ctx.fillStyle = '#E8C66D'; ctx.beginPath(); ctx.ellipse(sx, sy - u * 0.9, u * 1.65, u * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8E6139'; ctx.fillRect(sx - u * 2.2, sy - u * 2.45, u * 4.4, u * 1.1);
+    ctx.fillStyle = '#C86D52'; ctx.beginPath();
+    ctx.moveTo(sx - u * 2.45, sy - u * 2.2); ctx.lineTo(sx + u * 2.45, sy - u * 2.2);
+    ctx.lineTo(sx + u * 2.15, sy - u * 3.05); ctx.lineTo(sx - u * 2.15, sy - u * 3.05); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FFF4DF'; ctx.fillRect(sx + u * 2.0, sy - u * 0.9, u * 0.65, u * 0.42);
+  }
+  function drawProp2D(...a) {
+    const [ctx, name, obj, sx, sy, u] = a;
     if (!obj || !obj.visible) return;
     if (name === 'coop') {
       drawBlob(ctx, sx, sy + u * 0.2, u * 2.2, u * 0.8);
@@ -107,45 +136,9 @@
       drawBlob(ctx, sx, sy, u * 1.3, u * 0.38);
       ctx.fillStyle = '#A87C4F'; ctx.fillRect(sx - u * 1.15, sy - u * 0.55, u * 2.3, u * 0.55);
     } else if (name === 'pigsty') {
-      drawBlob(ctx, sx, sy - u * 0.4, u * 3.0, u * 1.1);
-      // 통나무 울타리(뒤·좌·우)
-      ctx.strokeStyle = '#A97848'; ctx.lineWidth = Math.max(2, u * 0.14);
-      ctx.strokeRect(sx - u * 2.6, sy - u * 1.9, u * 5.4, u * 2.3);
-      // 짚자리
-      ctx.fillStyle = '#E8C66D';
-      ctx.beginPath(); ctx.ellipse(sx, sy - u * 0.9, u * 1.65, u * 0.65, 0, 0, Math.PI * 2); ctx.fill();
-      // 반지붕 쉼터
-      ctx.fillStyle = '#8E6139';
-      ctx.fillRect(sx - u * 2.2, sy - u * 2.45, u * 4.4, u * 1.1);
-      ctx.fillStyle = '#C86D52';
-      ctx.beginPath();
-      ctx.moveTo(sx - u * 2.45, sy - u * 2.2); ctx.lineTo(sx + u * 2.45, sy - u * 2.2);
-      ctx.lineTo(sx + u * 2.15, sy - u * 3.05); ctx.lineTo(sx - u * 2.15, sy - u * 3.05);
-      ctx.closePath(); ctx.fill();
-      // 화장실 표지판
-      ctx.fillStyle = '#FFF4DF'; ctx.fillRect(sx + u * 2.0, sy - u * 0.9, u * 0.65, u * 0.42);
+      drawPigsty2D(ctx, sx, sy, u);
     } else if (name === 'garden') {
-      drawBlob(ctx, sx - u * 0.3, sy + u * 0.2, u * 2.2, u * 0.75);
-      // 퇴비통
-      ctx.fillStyle = '#8D6239'; ctx.fillRect(sx - u * 2.4, sy - u * 1.05, u * 0.95, u * 1.05);
-      ctx.fillStyle = '#5A3B23'; ctx.fillRect(sx - u * 2.32, sy - u * 1.12, u * 0.79, u * 0.2);
-      // 나무 텃밭 상자 + 흙
-      ctx.fillStyle = '#B98552'; ctx.fillRect(sx - u * 1.25, sy - u * 0.55, u * 2.5, u * 0.9);
-      ctx.fillStyle = '#6B4A2E'; ctx.fillRect(sx - u * 1.1, sy - u * 0.45, u * 2.2, u * 0.68);
-      const st = (obj.userData && obj.userData.stage) || 0;
-      for (let r = -1; r <= 1; r++) {
-        for (let c = -1; c <= 1; c++) {
-          const cx = sx + c * u * 0.62, cy = sy - u * 0.14 + r * u * 0.18;
-          if (st === 1) {
-            ctx.fillStyle = '#8AD15E'; ctx.beginPath(); ctx.arc(cx, cy, u * 0.11, 0, Math.PI * 2); ctx.fill();
-          } else if (st === 2) {
-            ctx.fillStyle = '#58B24B'; ctx.beginPath(); ctx.arc(cx, cy - u * 0.05, u * 0.18, 0, Math.PI * 2); ctx.fill();
-          } else if (st >= 3) {
-            ctx.fillStyle = r === 1 ? '#F28C38' : '#56B84D';
-            ctx.beginPath(); ctx.arc(cx, cy - u * 0.08, u * 0.23, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-      }
+      drawGarden2D(ctx, obj, sx, sy, u);
     }
   }
 
@@ -166,7 +159,8 @@
     ctx.beginPath(); ctx.arc(sx + u * 0.18, sy - u * 0.52, u * 0.07, 0, Math.PI * 2); ctx.fill();
   }
 
-  function drawBird2D(ctx, b, sx, sy, u) {
+  function drawBird2D(...a) {
+    const [ctx, b, sx, sy, u] = a;
     if (b.stage === 'egg') { drawEgg2D(ctx, sx, sy, u); return; }
     const P = BIRD_COLORS[b.stage] || BIRD_COLORS.chick;
     const s = P.r * u;
@@ -249,7 +243,8 @@
     }
   }
 
-  function drawPig2D(ctx, p, sx, sy, u) {
+  function drawPig2D(...a) {
+    const [ctx, p, sx, sy, u] = a;
     const k = p.stage === 'sow' ? 1.0 : p.stage === 'grower' ? 0.68 : 0.42;
     const headK = p.stage === 'piglet' ? 1.22 : p.stage === 'grower' ? 1.1 : 1.0;
     const s = u * k;
@@ -354,6 +349,21 @@
   }
 
   // WebGL 아예 없는 환경용 독립 2D 월드 폴백
+  function pick2D(world, px, py) {
+      const curZ = world.zone || 'coop';
+      if (curZ === 'coop') for (const b of world.birds.values()) {
+        if (!b.holder.visible) continue;
+        const s = world.project(b.holder.position.x, world.heightOf(b) * 0.5, b.holder.position.z);
+        if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.1) return { type: 'bird', id: b.id };
+      }
+      for (const [k, obj] of Object.entries(world.props)) {
+        if (!obj.visible || (PROP_ZONE[k] || 'coop') !== curZ) continue;
+        const s = world.project(obj.position.x, 0.5, obj.position.z);
+        if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.5) return { type: 'prop', name: k };
+      }
+      return null;
+  }
+  function setProps2D(world, layout, makeGroup) { for (const [k, v] of Object.entries(layout || {})) { if (!v) continue; if (!world.props[k]) world.props[k] = makeGroup(); if (typeof v.x === 'number') world.props[k].position.x = v.x; if (typeof v.z === 'number') world.props[k].position.z = v.z; world.props[k].visible = v.visible !== false; } }
   function create(container) {
     const YARD = { w: 32, d: 30 };
     const stubGroup = () => ({ position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, scale: { x: 1, y: 1, z: 1, setScalar(v) { this.x = this.y = this.z = v; } }, visible: true, userData: {}, add() {}, remove() {}, traverse() {} });
@@ -398,15 +408,7 @@
     world.addPig = (id, stage) => { const p = { id, stage, holder: stubGroup(), model: { group: stubGroup(), update() {} }, meshes: [] }; world.pigs.set(id, p); return p; };
     world.setPigStage = (p, stage) => { p.stage = stage; };
     world.removePig = (id) => { world.pigs.delete(id); };
-    world.setProps = (layout) => {
-      for (const [k, v] of Object.entries(layout || {})) {
-        if (!v) continue;
-        if (!world.props[k]) world.props[k] = stubGroup();
-        if (typeof v.x === 'number') world.props[k].position.x = v.x;
-        if (typeof v.z === 'number') world.props[k].position.z = v.z;
-        world.props[k].visible = v.visible !== false;
-      }
-    };
+    world.setProps = (layout) => setProps2D(world, layout, stubGroup);
     world.setSupplies = () => {};
     world.setLamp = (p) => { if (world.props.lamp) world.props.lamp.userData.glow = { visible: p > 0.02 }; };
     world.setCoopSkin = () => {};
@@ -432,21 +434,9 @@
     world.makePoop = () => stubGroup();
     world.addPickable = () => {};
     world.removePickable = () => {};
-    world.pick = (px, py) => {
-      const curZ = world.zone || 'coop';
-      if (curZ === 'coop') for (const b of world.birds.values()) {
-        if (!b.holder.visible) continue;
-        const s = world.project(b.holder.position.x, world.heightOf(b) * 0.5, b.holder.position.z);
-        if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.1) return { type: 'bird', id: b.id };
-      }
-      for (const [k, obj] of Object.entries(world.props)) {
-        if (!obj.visible || (PROP_ZONE[k] || 'coop') !== curZ) continue;
-        const s = world.project(obj.position.x, 0.5, obj.position.z);
-        if (Math.hypot(px - s.x, py - s.y) < world.pxPerUnit * 1.5) return { type: 'prop', name: k };
-      }
-      return null;
-    };
+    world.pick = (px, py) => pick2D(world, px, py);
     world.capture = (cx, cy, w, h) => Promise.resolve(overlay.capture(cx, cy, w, h));
+
     world.render = () => overlay.render();
     world.setLowPower = () => {};
     world.setRenderMode = () => '2d';

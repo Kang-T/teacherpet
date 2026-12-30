@@ -1,7 +1,7 @@
 // 돼지 가족 — 2편 확장 (2026-09-27)
 //
 // 닭과 따로 산다. 닭 코드(app.js 의 birds)는 건드리지 않는다 — 아이들 저장이 옮겨지는 위험을 만들지 않으려고.
-// 선생님이 켜면(설정 스위치 또는 링크 ?pig=1) 할머니가 새끼를 밴 어미 돼지를 데려온다.
+// 선생님이 켜면(설정 스위치 또는 링크 ?pig=1) 숲지기 다람이 새끼를 밴 어미 돼지를 데려온다.
 //
 // 배우는 것 (로드맵 2편 · docs/기획_2편_확장팩_후보.md 안 A)
 //   · 닭은 알, 돼지는 새끼를 낳아 젖을 먹인다 — 과학 [4과04-03] 한살이 유형이 다양하다
@@ -18,7 +18,6 @@
 
   // 돌본 날 — 어미가 여물을 먹은 날. [보통, 수업용 빠르게]
   const DAYS = { pregnant: [5, 2], piglet: [10, 3], grower: [20, 5] };
-  const LITTER = 4;                            // 실제 한 배 8~12마리. 느린 크롬북과 화면을 생각해 3~5마리만 보여 준다 (평균 4)
   const litterSize = () => 3 + Math.floor(Math.random() * 3);
   const NTH = ['', '첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
   const nth = (n) => (NTH[n] ? NTH[n] + ' 번째' : n + '번째');
@@ -83,7 +82,7 @@
         p.list.push(newRec('sow', { name: '복순이', pregnant: true, x: h.trough.x + 1.5, z: h.trough.z + 1.2 }));
         p.trough = 60; p.wallow = 40;
         ctx.later(() => { const s0 = pigs.find((q) => q.d.stage === 'sow'); if (s0) ctx.note('pigArrive', s0); }, 300);
-        if (!quiet) ctx.later(() => ctx.say('이웃 농장에서 어미 돼지를 한 마리 데려왔단다. 이름은 복순이야.\n곧 새끼를 낳을 게다. 닭은 알을 낳지만, 돼지는 새끼를 낳아 젖을 먹인단다.\n돼지 여물통만 하루 한 번 채워 주렴.', 'proud'), 1200);
+        if (!quiet) ctx.later(() => ctx.say('이웃 숲 농장에서 어미 돼지가 왔어요. 이름은 복순이에요.\n곧 새끼를 낳을 거예요. 닭은 알을 낳지만, 돼지는 새끼를 낳아 젖을 먹여요.\n여물통을 하루에 한 번 채워 줄까요?', 'proud'), 1200);
       } else if (!v && !quiet) toast('🐷 돼지 가족은 이웃 농장에 잠시 놀러 갔어요. 다시 켜면 돌아와요', false, 6000);
       load();
       ctx.refresh();
@@ -135,7 +134,7 @@
         }
         markDirty();
         ctx.note('pigBirth', s0);
-        ctx.later(() => ctx.say(`${s0.d.name}(이)가 ${p.litters > 1 ? nth(p.litters) + ' ' : ''}새끼 ${n}마리를 낳았구나!\n닭은 알을 품어 병아리가 깨어나지만, 돼지는 이렇게 새끼로 태어난단다.\n새끼들은 한동안 어미 젖만 먹을 게다. 추위를 많이 타니 보온등 곁에 있게 해 주렴.`, 'proud'), 800);
+        ctx.later(() => ctx.say(`${s0.d.name}(이)가 ${p.litters > 1 ? nth(p.litters) + ' ' : ''}새끼 ${n}마리를 낳았어요!\n닭은 알을 품어 깨어나지만, 돼지는 이렇게 새끼로 태어나요.\n한동안 엄마 젖을 먹고 자라요. 추위를 많이 타니 따뜻하게 살펴 주세요.`, 'proud'), 800);
       }
       for (const rt of pigs.slice()) {
         const d = rt.d;
@@ -145,7 +144,7 @@
         } else if (d.stage === 'grower' && caredSince(d) >= need('grower')) {
           p.album.push({ name: d.name, born: TP.util.ymd(new Date(d.born)), left: today() });
           p.list = p.list.filter((x) => x.id !== d.id); despawn(rt); markDirty();
-          ctx.say(`${d.name}(이)가 다 자랐구나. 우리 마당은 좁아서, 큰 농장으로 이사 간단다.\n거기엔 친구 돼지들이 많아. 잘 키워 줘서 고맙다.`, 'smile');
+          ctx.say(`${d.name}(이)가 다 자랐어요! 우리 쉼터는 좁아서 넓은 숲 농장으로 이사 가요.\n거기엔 친구 돼지들이 많아요. 그동안 잘 돌봐 줘서 고마워요.`, 'smile');
         }
       }
       // 새끼들이 모두 이사 가면 어미가 또 새끼를 밴다 — 한살이는 되풀이된다.
@@ -154,13 +153,14 @@
       if (s1 && !s1.d.pregnant && p.litters >= 1 && !pigs.some((q) => q.d.stage !== 'sow')) {
         s1.d.pregnant = true; s1.d.stageSince = today(); markDirty();
         ctx.note('pigAgain', s1);
-        ctx.later(() => ctx.say(`${s1.d.name}(이)가 또 새끼를 뱄구나! 이번이 ${nth(p.litters + 1)} 새끼란다.\n돼지도 닭처럼 한살이를 되풀이하지.\n여물을 잘 챙겨 주면 곧 새끼를 낳을 게다.`, 'smile'), 2500);
+        ctx.later(() => ctx.say(`${s1.d.name}(이)가 또 새끼를 뱄어요! 이번이 ${nth(p.litters + 1)} 새끼예요.\n돼지도 닭처럼 한살이를 이어 가요.\n여물을 꾸준히 챙겨 주면 곧 만날 수 있어요.`, 'smile'), 2500);
       }
       ctx.refresh();
     }
 
     // ── 행동 ──
-    function goTo(rt, x, z, arrive, goal) { rt.tx = clamp(x, world.xMin + 1.5, world.xMax - 1.5); rt.tz = clampZ(z); rt.arrive = arrive; rt.goal = goal || null; setAnim(rt, 'walk', 30); }
+    function goTo(...a) {
+      const [rt, x, z, arrive, goal] = a; rt.tx = clamp(x, world.xMin + 1.5, world.xMax - 1.5); rt.tz = clampZ(z); rt.arrive = arrive; rt.goal = goal || null; setAnim(rt, 'walk', 30); }
     function setAnim(rt, a, dur) { rt.anim = a; rt.animT = 0; rt.animDur = dur; }
     // 젖 먹는 자리 — 어미 배 쪽에 새끼마다 제 자리가 있다 (진짜 새끼 돼지도 자기 젖꼭지 자리가 정해져 있다)
     // 어미는 오른쪽 옆구리를 대고 누우므로 배는 몸의 +x 쪽을 향한다
@@ -170,8 +170,10 @@
       const h = s0.heading || 0;
       const bx = Math.cos(h), bz = -Math.sin(h);                 // 배 쪽 (몸의 +x)
       const fx = Math.sin(h), fz = Math.cos(h);                  // 머리 쪽 (몸의 +z)
-      const along = (i - (n - 1) / 2) * 0.55;                     // 몸통을 따라 나란히
-      return { x: s0.x + bx * 1.45 + fx * along, z: s0.z + bz * 1.45 + fz * along };
+      const idxOff = i - (n - 1) / 2;
+      const along = idxOff * 1.24;                                // 수유 시 minD(1.10)보다 넓고 어미 배 길이에 꼭 맞음
+      const out = 1.84 + Math.abs(idxOff) * 0.08;                 // 어미-새끼 minD(1.68)보다 넓고 웅덩이 침범 0
+      return { x: s0.x + bx * out + fx * along, z: s0.z + bz * out + fz * along };
     }
     // 여물통에서 먹는 자리 — 가까운 쪽 긴 변 앞. 여물통은 단단해서 뚫고 지나가지 않는다 (ctx.keepOut).
     // 예전에는 늘 앞쪽 자리로 가서, 뒤에 있던 돼지가 여물통을 통과해 와서 먹었다 (아이 편지, 2026-10-03).
@@ -182,7 +184,7 @@
     }
     // 젖을 줄 때는 배를 화면 쪽(+z)으로 두고 눕는다 — 새끼들이 어미 등 뒤에 가려지지 않게.
     // 배는 몸의 +x 쪽이므로 머리를 왼쪽(-x)으로 두면 배가 앞을 본다.
-    function faceBellyToView(rt) { rt.heading = -Math.PI / 2 + 0.62 + rand(-0.15, 0.15); }   // 정면보다 비스듬히 — 옆모습과 젖 먹는 새끼가 함께 보인다
+    function faceBellyToView(rt) { rt.heading = -Math.PI / 2 + 0.28 + rand(-0.06, 0.06); }   // 옆으로 기대 누운 3/4 구도 — 새끼 4마리가 나란히 배를 향함
     function toilet() { const h = ctx.home(); return { x: h.wallow.x + (h.flip ? -3.2 : 3.2), z: h.wallow.z + 2.2 }; }
     function decide(rt) {
       if (rt.held) return;                       // 아이 손에 들려 있는 동안은 스스로 움직이지 않는다
@@ -190,7 +192,8 @@
       rt.tx = null; rt.tz = null; rt.goal = null;
       // 아무도 안 볼 때는 잔다 (닭과 같다)
       if (ctx.resting()) {
-        if (d.stage === 'piglet' && s0) { goTo(rt, s0.x + rand(-0.9, 0.9), s0.z + rand(-0.9, 0.9), 'pile'); return; }
+        if (rt.anim === 'sleep' && ctx.sleeping()) { setAnim(rt, 'sleep', 3600); return; }
+        if (d.stage === 'piglet' && s0) { goTo(rt, s0.x + rand(-1.7, 1.7), clampZ(s0.z + rand(1.4, 2.0)), 'pile'); return; }
         setAnim(rt, 'sleep', rand(20, 40)); return;
       }
       if (d.stage === 'piglet') {
@@ -250,7 +253,7 @@
       if (p.found === 1) ctx.note('pigFind', rt);   // 관찰일지에는 처음 한 번만
       if (!p.toldFind) {
         p.toldFind = now();
-        ctx.later(() => ctx.say(`${rt.d.name}(이)가 찾아냈구나!\n돼지 코는 냄새를 아주 잘 맡는단다. 땅속 버섯(송로버섯)을 찾아내는 돼지도 있지.\n돼지는 심심하면 힘들어해서, 이렇게 찾는 놀이도 돼지를 돌보는 일이란다.`, 'proud'), 1200);
+        ctx.later(() => ctx.say(`${rt.d.name}(이)가 찾아냈어요!\n돼지 코는 냄새를 아주 잘 맡아요. 땅속 버섯(송로버섯)을 찾는 돼지도 있답니다.\n가끔 이렇게 찾는 놀이를 하면 돼지도 즐거워해요.`, 'proud'), 1200);
       } else toast(`🥔 ${rt.d.name}(이)가 코로 고구마를 찾아냈어요!`, false, 5000);
       for (const q of pigs) if (q !== rt && (q.arrive === 'seek' || q.anim === 'seek')) decide(q);
       ctx.refresh();
@@ -265,7 +268,7 @@
       } else if (a === 'mud') { setAnim(rt, 'mud', rand(5, 8)); p.wallow = Math.max(0, p.wallow - 6); world.setWallow(p.wallow); markDirty(); }
       else if (a === 'toilet') { setAnim(rt, 'toilet', 2); ctx.poop(rt.x, rt.z); }
       else if (a === 'root') { setAnim(rt, 'root', rand(3, 5)); }
-      else if (a === 'suckle') { const s0 = sow(); if (s0 && s0.anim === 'nurse') { rt.heading = Math.atan2(s0.x - rt.x, s0.z - rt.z); setAnim(rt, 'suckle', Math.max(1.5, s0.animDur - s0.animT)); } else decide(rt); }
+      else if (a === 'suckle') { const s0 = sow(); if (s0 && s0.anim === 'nurse') { const sh = s0.heading || 0; rt.heading = Math.atan2(-Math.cos(sh), Math.sin(sh)); setAnim(rt, 'suckle', Math.max(1.5, s0.animDur - s0.animT)); } else decide(rt); }
       else if (a === 'pile') { setAnim(rt, 'pile', rand(12, 25)); }
       else if (a === 'seek') { const hd = P().hide; if (hd) { rt.heading = Math.atan2(hd.x - rt.x, hd.z - rt.z); setAnim(rt, 'seek', rand(0.9, 1.7)); } else decide(rt); }   // 멈춰서 킁킁
       else setAnim(rt, a, rand(2, 4));
@@ -305,7 +308,7 @@
       if (s0 && s0.anim !== 'nurse') { showIcon(s0, '😟', 2500); goTo(s0, rt.x + rand(-1, 1), rt.z + rand(0.5, 1.2), 'idle'); }
       lifts = lifts.filter((t) => now() - t < 60000).concat(now());
       const p = P();
-      if (lifts.length >= 4 && !p.toldLift) { p.toldLift = now(); markDirty(); ctx.say('새끼는 엄마 곁이 제일 편하단다.\n자주 들면 놀라지. 가끔만 안아 주렴.', 'worry'); }
+      if (lifts.length >= 4 && !p.toldLift) { p.toldLift = now(); markDirty(); ctx.say('새끼는 엄마 곁이 제일 편안해요.\n자주 들면 놀랄 수 있어요. 가끔씩만 살살 안아 주세요.', 'worry'); }
       return true;
     }
     function moveHeld(x, z) {
@@ -377,6 +380,25 @@
         if (!rt.held) ctx.keepOut(rt, rt.m.model.height * 0.28);
         rt.animT += dt;
         if (rt.tx === null && rt.animT > rt.animDur) finished(rt);
+        // 개체 간 최소 분리 반경 유지 (깨어 있을 때 아기돼지가 어미 앞가슴/다리를 뚫고 들어가지 않도록!)
+        if (!rt.held && !ctx.sleeping()) {
+          const nursing = rt.anim === 'suckle' || rt.arrive === 'suckle' || rt.anim === 'nurse';
+          const rA = d.stage === 'sow' ? 1.04 : d.stage === 'grower' ? 0.76 : (nursing ? 0.46 : 0.60);
+          for (const o of pigs) {
+            if (o === rt || o.held) continue;
+            const suckPair = nursing || o.anim === 'suckle' || o.arrive === 'suckle' || o.anim === 'nurse';
+            const rB = o.d.stage === 'sow' ? 1.04 : o.d.stage === 'grower' ? 0.76 : (suckPair ? 0.46 : 0.60);
+            const dx2 = rt.x - o.x, dz2 = rt.z - o.z;
+            const dist2 = Math.hypot(dx2, dz2);
+            const minD = rA + rB + (suckPair ? 0.18 : 0.40);
+            if (dist2 < minD) {
+              const nx = dist2 > 0.001 ? dx2 / dist2 : 1, nz = dist2 > 0.001 ? dz2 / dist2 : 0;
+              const push = (minD - dist2) * (d.stage === 'sow' ? 0.12 : 0.68);
+              rt.x = clamp(rt.x + nx * push, world.xMin + 1.5, world.xMax - 1.5);
+              rt.z = clampZ(rt.z + nz * push);
+            }
+          }
+        }
         d.x = rt.x; d.z = rt.z;
         // 그리기
         rt.m.holder.position.set(rt.x, 0, rt.z);
@@ -387,7 +409,7 @@
         const showI = inPigZone && rt.icon && now() < rt.iconUntil;
         if (showI) { if (!rt.iconEl) { rt.iconEl = document.createElement('div'); rt.iconEl.className = 'icon'; ctx.overlay.appendChild(rt.iconEl); } rt.iconEl.textContent = rt.icon; rt.iconEl.style.left = top.x + 'px'; rt.iconEl.style.top = top.y + 'px'; rt.iconEl.style.display = ''; }
         else if (rt.iconEl) rt.iconEl.style.display = 'none';
-        if (inPigZone && (rt.anim === 'sleep' || rt.anim === 'pile') && ctx.sleeping() && !showI) showIcon(rt, '💤', 3000);
+        // 수업 중 집단 낮잠 시 쉼터 지붕 위의 단일 파스텔 Zzz만 표시 (중복 겹침 방지)
         const tag = inPigZone && ctx.hoverPig() === d.id;
         if (tag) { if (!rt.tagEl) { rt.tagEl = document.createElement('div'); rt.tagEl.className = 'tag'; ctx.overlay.appendChild(rt.tagEl); } rt.tagEl.textContent = `${d.name} · ${KO[d.stage]}${d.pregnant ? ' · 새끼 밴 어미' : ''}`; rt.tagEl.style.left = top.x + 'px'; rt.tagEl.style.top = (top.y - (showI ? 30 : 0)) + 'px'; rt.tagEl.style.display = ''; }
         else if (rt.tagEl) rt.tagEl.style.display = 'none';
@@ -419,7 +441,27 @@
       holding: () => (held ? held.d.id : null),
       rename: (id, nm) => { const d = P().list.find((q) => q.id === id); if (!d || !nm) return false; d.name = nm; markDirty(); return true; },
       list: () => pigs, wakeAll: () => pigs.forEach(decide),
-      _nurse: (dur) => { const s0 = sow(); if (!s0) return false; s0.tx = null; faceBellyToView(s0); setAnim(s0, 'nurse', dur || 20); for (const q of pigs) if (q.d.stage === 'piglet') decide(q); return true; },
+      _nurse: (dur, snap) => {
+        const s0 = sow(); if (!s0) return false;
+        s0.tx = null; s0.tz = null;
+        if (snap) {
+          const h = ctx.home();
+          if (h && h.pigsty) { s0.x = h.pigsty.x + 0.55; s0.z = h.pigsty.z + 0.35; }
+        }
+        faceBellyToView(s0); setAnim(s0, 'nurse', dur || 25);
+        for (const q of pigs) {
+          if (q.d.stage !== 'piglet') continue;
+          if (snap) {
+            const t = teat(s0, q);
+            q.x = clamp(t.x, world.xMin + 1.5, world.xMax - 1.5); q.z = clampZ(t.z);
+            q.tx = null; q.tz = null;
+            const sh = s0.heading || 0;
+            q.heading = Math.atan2(-Math.cos(sh), Math.sin(sh));
+            setAnim(q, 'suckle', dur || 25);
+          } else decide(q);
+        }
+        return true;
+      },
       // 검사용
       _hide: () => { const p = P(); return { hide: p.hide ? { x: +p.hide.x.toFixed(2), z: +p.hide.z.toFixed(2) } : null, day: p.hideDay || null, found: p.found || 0 }; },
       _hideReset: () => { const p = P(); p.hideDay = null; p.hide = null; world.setMound(null); markDirty(); },
@@ -428,5 +470,5 @@
     };
   }
 
-  TP.pigs = { create, DAYS, LITTER, SPOTS };
+  TP.pigs = { create, DAYS, SPOTS };
 })(typeof window !== 'undefined' ? window : module.exports);

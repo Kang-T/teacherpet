@@ -10,7 +10,8 @@
   function init(w, getBounds) { world = w; bounds = getBounds; }
 
   // 배설물 하나 = 엔티티 하나
-  function dropPoop(x, z, cecal, savedId, born) {
+  function dropPoop(...a) {
+    const [x, z, cecal, savedId, born] = a;
     const mesh = world.makePoop(cecal, cecal ? 1.6 : 1.4);
     mesh.position.set(x, 0, z);
     mesh.rotation.y = Math.random() * Math.PI * 2;

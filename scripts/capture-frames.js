@@ -6,7 +6,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(outdir, { recursive: true });
   const win = new BrowserWindow({ width: +w, height: +h, show: false, paintWhenInitiallyHidden: true, webPreferences: { backgroundThrottling: false } });
   win.webContents.setFrameRate(60);
-  win.webContents.on('console-message', (_e, level, msg, line, src) => console.log(`[console:${level}] ${msg} (${src.split('/').pop()}:${line})`));
+  win.webContents.on('console-message', (...a) => { const [, level, msg, line, src] = a; console.log(`[console:${level}] ${msg} (${src.split('/').pop()}:${line})`); });
   await win.loadURL('file://' + path.resolve(html.split('?')[0]) + (html.includes('?') ? '?' + html.split('?')[1] : ''));
   await new Promise((r) => setTimeout(r, 600));
   const times = []; const t0 = Date.now();

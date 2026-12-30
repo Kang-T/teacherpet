@@ -151,6 +151,7 @@ label { display: inline-flex; align-items: center; gap: 4px; }
 }
 @keyframes gIn { from { opacity: 0; transform: translateY(18px); } }
 #granny.hidden, #gAsk.hidden { display: none; }
+#granny:not(.hidden) ~ #gAsk { opacity: 0; pointer-events: none; }
 #gImg {
   width: auto; height: clamp(130px, 22vh, 210px);   /* 예시 화면의 절반 정도 */
   margin: 0 -14px -6px 0; flex: none; pointer-events: none;
@@ -224,7 +225,7 @@ label { display: inline-flex; align-items: center; gap: 4px; }
 #wxBadge #wxTemp:empty { display: none; }
 #wxBadge #wxTemp.warn { color: #C2571F; font-weight: 700; }
 #wxBadge.hidden { display: none; }
-body.uiIdle #wxBadge { opacity: .4; }
+body.uiIdle #wxBadge { opacity: 1; }
 
 /* QR — 휴대폰 사진기로 비추는 그림. 흰 테두리를 잘라내면 안 읽힌다 */
 #granny .gQr { margin: 8px 0 0; text-align: center; }
@@ -259,7 +260,7 @@ body.uiIdle #wxBadge { opacity: .4; }
   box-shadow: 0 3px 0 rgba(43,27,14,.2);
 }
 #gAsk:hover { background: #FFE9A8; }
-body.uiIdle #gAsk { opacity: 0; pointer-events: none; transition: opacity .55s; }
+body.uiIdle #gAsk { opacity: .92; }
 @media (max-width: 640px) { #gImg { height: 110px; margin-right: -10px; } }
 
 /* 메뉴가 떠 있으면 마당을 살짝 가라앉힌다.
@@ -290,18 +291,7 @@ body.menuOpen #dim { display: block; }
 .jBody p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: #4A4034; }
 
 /* 인쇄하면 일지만 나온다 — 그대로 관찰 기록장이 된다 */
-@media print {
-  body > * { display: none !important; }
-  #journalModal, #journalModal * { display: revert !important; }
-  #journalModal { position: static !important; background: none !important; }
-  #journalModal .jCard {
-    width: auto !important; max-height: none !important; border: 0 !important;
-    box-shadow: none !important; padding: 0 !important;
-  }
-  .jActs { display: none !important; }
-  #journalList { overflow: visible !important; }
-  .jItem { break-inside: avoid; border-color: #BBB; }
-}
+/* 인쇄 규칙은 파일 하단 단일 @media print 블록에서 통합 관리 */
 
 /* 온도 챌린지 */
 #chalModal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.25); }
@@ -318,13 +308,7 @@ body.menuOpen #dim { display: block; }
 .chalTeacher { margin-top: 12px; font-size: 15px; color: #4A4034; }
 .chalTeacher summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 body.printChal #journalModal { display: none !important; }
-@media print {
-  body.printChal #chalModal, body.printChal #chalModal * { display: revert !important; }
-  body.printChal #chalModal { position: static !important; background: none !important; }
-  body.printChal #chalModal .jCard { width: auto !important; max-height: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-  body.printChal #chalModal .chalTeacher, body.printChal #chalModal .jActs { display: none !important; }
-  body.printChal #chalModal .chalNameLine { display: block !important; }
-}
+/* 온도 챌린지 인쇄 규칙도 하단 단일 @media print 블록으로 통합 */
 
 #advBox.hidden, #helpBox.hidden { display: none; }
 #advBox { border-top: 1px dashed #D9CFB8; margin-top: 8px; padding-top: 8px; }
@@ -387,12 +371,13 @@ body.printChal #journalModal { display: none !important; }
 .dexBox { border-bottom: 2px dashed #D9CFB8; padding-bottom: 12px; margin-bottom: 10px; }
 .dexHead { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
 .dexGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 6px; }
-.dexCell { border: 2px solid #E4DAC4; border-radius: 10px; padding: 6px; background: #F6F1E4; color: #A89B82; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.dexCell { border: 2px solid #CFC2A6; border-radius: 10px; padding: 6px; background: #F6F1E4; color: #544736; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .dexCell .di { font-size: 20px; }
+.dexCell .di.qmark { font-weight: 800; color: #544736; line-height: 1.25; }
 .dexCell .dn { font-weight: bold; font-size: 13px; }
 .dexCell.got { background: #FFFDF5; border-color: #2B1B0E; color: #2B2620; }
 .dexCell .dw { font-size: 11px; line-height: 1.45; color: #5A4A38; }
-.dexCell .dd { font-size: 10px; color: #A08868; }
+.dexCell .dd { font-size: 10px; color: #6B5740; }
 
 /* 가게 — 닭 고르기 · 철 한정 · 보관 */
 .shopBirds { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 8px; }
@@ -416,7 +401,10 @@ body.uiIdle #quest { opacity: .55; }
 #quest .qDone { font-weight: 700; color: #2E7D32; }
 #quest.dayDone #qMission { opacity: .6; font-size: 15px; }
 #quest.dayDone #qMission .qHead::before { content: '더 해 보고 싶다면 · '; }
-.coopZzz { font-size: 28px; transform: translate(-50%, -100%); pointer-events: none; }
+.coopZzz { display: inline-flex; align-items: flex-end; gap: 3px; font-weight: 800; color: #5C9CE6; text-shadow: 0 1.5px 0 #FFFFFF, 0 0 6px rgba(255,255,255,0.95); }
+.coopZzz .z1 { font-size: 14px; opacity: 0.78; transform: translateY(4px); }
+.coopZzz .z2 { font-size: 19px; opacity: 0.88; transform: translateY(-4px); }
+.coopZzz .z3 { font-size: 25px; opacity: 0.96; transform: translateY(-13px); }
 
 /* 돼지 가족 (2편) */
 .pigCard { background: #FFF1EE; border-color: #E8A79C; }
@@ -425,7 +413,7 @@ body.uiIdle #quest { opacity: .55; }
 /* v2 수업 집중 보호 배너 & 친환경 퇴비 텃밭 카드 */
 #classBanner {
   position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
-  z-index: 45; display: flex; align-items: center; gap: 10px;
+  z-index: 48; display: flex; align-items: center; gap: 10px;
   max-width: min(640px, calc(100vw - 24px));
   padding: 9px 14px; border-radius: 999px;
   background: rgba(255, 250, 236, 0.96); color: #3D2B1F;
@@ -451,7 +439,7 @@ body.uiIdle #quest { opacity: .55; }
   cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
 }
 .zoneBtn:hover { background: rgba(235, 214, 178, 0.55); }
-.zoneBtn.active { background: #6A9E52; color: #FFFFFF; box-shadow: 0 2px 5px rgba(50, 88, 34, 0.25); }
+#zoneTabs .zoneBtn.active, #zoneTabs .zoneBtn.active:hover, #zoneTabs .zoneBtn.active:focus { background: #4D8A38; color: #FFFFFF !important; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22); box-shadow: 0 2px 5px rgba(40, 76, 26, 0.30); }
 .zoneBtn.hidden { display: none; }
 .zoneBtn .zdot {
   position: absolute; top: 3px; right: 5px; width: 8px; height: 8px;
@@ -467,3 +455,108 @@ body.uiIdle #quest { opacity: .55; }
   font-size: 13px; font-weight: 700; white-space: nowrap;
 }
 #perfHint.hidden { display: none; }
+
+
+/* v2.7 퇴비 텃밭 전용 플로팅 액션 바 & 레이아웃 보정 */
+#gardenHud {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  z-index: 36; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px; border-radius: 18px;
+  background: rgba(247, 251, 241, 0.96); border: 2px solid #5E9448;
+  box-shadow: 0 4px 14px rgba(43, 27, 14, 0.18); font-size: 14px; color: #2D4A22;
+}
+#gardenHud.hidden { display: none; }
+#gardenHud .ghStat { font-weight: 700; white-space: nowrap; }
+#gardenHud .ghPill {
+  background: #E8F3DF; border: 1px solid #9EC48B; border-radius: 999px;
+  padding: 3px 9px; font-size: 13px; white-space: nowrap;
+}
+#gardenHud button { white-space: nowrap; }
+#lampHint { white-space: nowrap; font-size: 12px; display: inline-block; margin-left: 4px; }
+#panel .stat:has(#lampHint) { flex-wrap: wrap; row-gap: 4px; }
+.teacherCard { border-color: #8D6E4C; background: #FFFBF0; }
+
+
+body.grannyOpen #gardenHud, body.grannyOpen #toasts { bottom: calc(var(--granny-h, 196px) + 16px); }
+
+.shareUrlRow { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.shareUrlRow input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; border: 1.5px solid #C9B79C; border-radius: 8px; background: #FFFDF7; }
+.shareUrlRow button { flex-shrink: 0; white-space: nowrap; }
+.pinBadge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #F1E9D6; color: #6B573C; border: 1px solid #D4C3A3; white-space: nowrap; }
+.pinBadge.set { background: #E4F3DC; color: #2D6220; border-color: #8FC07B; }
+
+.teacherCard { padding: 10px 12px; }
+.teacherCard h4 { margin: 0 0 6px; }
+.teacherCard .sw { padding: 3px 0; }
+.teacherCard .tiny { margin: 4px 0 6px; line-height: 1.4; }
+#classQrWrap { margin-top: 6px !important; }
+
+#teacherCard .row { margin: 4px 0; }
+#teacherCard select { padding: 4px 7px !important; font-size: 12.5px !important; }
+#classQrWrap svg { width: 112px; height: 112px; }
+
+#classBanner { padding: 5px 12px; font-size: 12.5px; gap: 8px; }
+
+/* v3 우리 반 생태 수첩 통합 탭 & 개인정보 0 안내 */
+.ecoTabs { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+.ecoTabs .etab {
+  flex: 1 1 0; min-width: 96px; padding: 7px 6px; border-radius: 10px; cursor: pointer;
+  border: 2px solid #2B1B0E; background: #FFFDF5; color: #2B1B0E; font-size: 13px;
+  font-weight: 700; box-shadow: 1px 1px 0 #2B1B0E;
+}
+.ecoTabs .etab.on { background: #4D8A38; color: #FFFFFF; border-color: #264F1B; }
+.ecoNotice {
+  margin: 0 0 9px; padding: 7px 10px; border-radius: 9px; background: #EAF4E0;
+  border: 1.5px solid #8BB876; font-size: 12.5px; color: #243D1B; font-weight: 600; line-height: 1.45; word-break: keep-all;
+}
+.ecoNameLine { display: none; font-size: 15px; margin: 4px 0 10px; color: #2B1B0E; }
+.ecoPrintSec { display: none; font-size: 16px; font-weight: 800; margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #2B1B0E; color: #2B1B0E; }
+.ecoChalPrint { display: none; margin-top: 14px; padding-top: 10px; border-top: 1.5px dashed #888; font-size: 15px; line-height: 2.2; color: #2B1B0E; }
+.ecoPane.hidden { display: none; }
+.ecoSummary {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px;
+}
+.ecoStat {
+  background: #F6F0DF; border: 2px solid #CFC2A6; border-radius: 10px;
+  padding: 7px 8px; text-align: center; font-size: 12px; color: #3D3122; font-weight: 600;
+}
+.ecoStat b { display: block; font-size: 15px; color: #2B1B0E; margin-top: 2px; }
+.ecoChalCard {
+  background: #FFFDF5; border: 2px solid #CFC2A6; border-radius: 12px; padding: 12px;
+  font-size: 13.5px; line-height: 1.6; color: #2B241B;
+}
+.ecoChalCard h4 { margin: 0 0 6px; font-size: 15px; color: #2B1B0E; }
+.ecoChalCard ol { margin: 8px 0 12px; padding-left: 20px; }
+.ecoChalCard p, .ecoChalCard li { word-break: keep-all; }
+.ecoChalCard li { margin-bottom: 4px; }
+.askHint {
+  margin: -2px 0 8px; padding: 5px 8px; border-radius: 8px; background: #FFF5D4;
+  border: 1px solid #D9B96E; color: #523D16; font-size: 12px; line-height: 1.4; word-break: keep-all;
+}
+.askHint.hidden { display: none; }
+body:has(#panel:not(.hidden), #journalModal:not(.hidden), #shopModal:not(.hidden), #chalModal:not(.hidden), #askModal:not(.hidden)) #bubbles { visibility: hidden; }
+.ecoNotice { word-break: keep-all; }
+.ecoWriteLine { display: block; height: 28px; width: 100%; border-bottom: 1.5px solid #3A3229; margin-top: 4px; }
+@media print {
+  html, body { background: #FFFFFF !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+  body > * { display: none !important; }
+  #journalModal, #journalModal * { display: revert !important; }
+  #journalModal { position: static !important; inset: auto !important; background: #FFFFFF !important; padding: 10mm !important; display: block !important; }
+  #journalModal .jCard { width: 100% !important; max-width: none !important; max-height: none !important; border: 0 !important; box-shadow: none !important; background: #FFFFFF !important; padding: 0 !important; }
+  #journalList { overflow: visible !important; }
+  .jItem { break-inside: avoid; border-color: #BBB; }
+  #journalModal .ecoChalCard, #journalModal .ecoSummary { background: #FFFFFF !important; border: 1.5px solid #2B1B0E !important; }
+  #journalModal .jActs, #journalModal .ecoTabs, #journalModal .ecoNotice, #journalModal #btnEcoStartChal, #journalModal .ecoScreenOnly { display: none !important; }
+  #journalModal .ecoNameLine, #journalModal .ecoPrintSec { display: block !important; }
+  #journalModal .ecoPane.hidden { display: none !important; }
+  #journalModal[data-active-tab="chal"] .ecoChalPrint { display: block !important; }
+  #journalModal .ecoChalCard, #journalModal .ecoSummary, #journalModal .dexCell { break-inside: avoid; }
+  #journalModal .ecoWriteLine { display: block !important; height: 28px; width: 100%; border-bottom: 1.5px solid #333333; margin-top: 4px; }
+  body.printChal #journalModal { display: none !important; }
+  body.printChal #chalModal, body.printChal #chalModal * { display: revert !important; }
+  body.printChal #chalModal { position: static !important; inset: auto !important; background: #FFFFFF !important; padding: 10mm !important; display: block !important; }
+  body.printChal #chalModal .jCard { width: 100% !important; max-width: none !important; max-height: none !important; border: 0 !important; box-shadow: none !important; background: #FFFFFF !important; padding: 0 !important; }
+  body.printChal #chalModal .chalTeacher, body.printChal #chalModal .jActs { display: none !important; }
+  body.printChal #chalModal .chalNameLine { display: block !important; }
+}

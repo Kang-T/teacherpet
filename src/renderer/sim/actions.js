@@ -81,7 +81,7 @@
     gocool:      { pose: 'walk',   moving: 1, goal: 1, priority: 3 },
     gohuddle:    { pose: 'walk',   moving: 1, goal: 1, priority: 2 },
     gopeek:      { pose: 'walk',   moving: 1, goal: 1, priority: 2 },
-    spar:        { pose: 'happy',  priority: 3, playing: 1 },      // 겨루기
+    playhop:     { pose: 'happy',  priority: 3, playing: 1 },      // 껑충 놀이
     // --- 알 ---
     egg:         { pose: 'egg',    priority: 0, stationary: 1 },
     hatch:       { pose: 'egg',    priority: 9, stationary: 1 },   // 부화 중엔 무엇도 끼어들 수 없다

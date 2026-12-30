@@ -3,7 +3,7 @@
 (function (g) {
   const TP = (g.TP = g.TP || {});
   const U = TP.util, C = TP.config;
-  const VERSION = 7;
+  const VERSION = 8;
 
   function defaultState() {
     return {
@@ -16,7 +16,7 @@
       ammonia: 0,                       // ppm
       inventory: { grit: 0 },
       feedType: 'starter',            // 첫 모이통에 넣은 사료
-      feedType2: 'grower',            // 두 번째 모이통 (단계가 섞이면 할머니가 놓아 준다)
+      feedType2: 'grower',            // 두 번째 모이통 (단계가 섞이면 숲지기 다람이 놓아 줘요)
       equipment: { lamp: null, vacuum: false, autofeeder: false },
       lampPower: 1,                     // 보온등 출력 0~1 (1주차 35℃로 시작해 자라면 낮춘다)
       freezes: C.RULE.careFreezePerTerm,
@@ -24,19 +24,20 @@
         size: 4, sound: true,
         homeSide: 'left', lifeEnd: 'retire', useCalendar: true, pauseWeekends: true, quiet: false,   // 주말에는 쉰다 — 기본값
         holidays: [], vacation: null, paused: false,
-        propHidden: {},
+        propHidden: {}, seasonOverride: 'auto',
       },
       // 마당 꾸미기. 자리는 마당 좌표 그대로 담는다 (마당 크기는 고정이다).
       farm: { placements: {}, decos: [], coopSkin: 'red', ground: 'grass', stored: {} },   // stored: 치운 장식 보관함 { 종류: 개수 }
       owned: { hat: [], coop: ['red'], deco: [], ground: ['grass'] },
-      allowance: { day: '', streak: 0 },    // 할머니 용돈 — 하루 한 번
+      allowance: { day: '', streak: 0 },    // 돌봄 감사 용돈 — 하루 한 번 (연속 벌점 없음)
       dex: {},                              // 행동 도감 — { 행동id: { day, by } }
       dig: { day: '', found: 0, tries: 0, miss: 0 },   // 땅 파기 — 하루에 찾을 수 있는 지렁이 수가 정해져 있다
-      quiz: { day: '', n: 0, done: [] },    // 할머니 퀴즈 — 하루 몇 문제, 낸 문제는 한 바퀴 돌 때까지 다시 안 낸다
-      told: {},                             // 할머니가 한 번만 알려 주는 것들
+      quiz: { day: '', n: 0, done: [] },    // 숲지기 퀴즈 — 하루 몇 문제, 낸 문제는 한 바퀴 돌 때까지 다시 안 내요
+      told: {},                             // 숲지기 다람이 한 번만 알려 주는 안내
       newsSeen: (TP.news && TP.news.latest()) || '',   // 처음 시작하는 아이는 '새 소식'을 이미 본 셈이다
       visitors: [],                         // 놀러 온 친구 닭 — 그날 하루 머문다 (flock 에 넣지 않는다)
       chapter: 0, onboarded: false, borrowed: null, lastBackup: '', backupNagged: '', classCode: '', wxTold: '',   // borrowed = 친구에게 빌린 수탉(씨알 코드)
+      worldview: 'eco-meadow',
       lastCrow: '', lastSeen: U.now(), openedDays: [],
     };
   }
@@ -76,6 +77,15 @@
   const YARD_X = 16;
 
   const MIGRATIONS = {
+    // v7 → v8 : 새 세계관 「학교 뒤 숲마당」 무손실 이전 (기존 닭·돼지·텃밭·일지·PIN 100% 보존)
+    7(s) {
+      s.worldview = 'eco-meadow';
+      s.migratedFromV7 = !!(s.onboarded || (s.flock && s.flock.length) || (s.pigs && s.pigs.on));
+      s.settings = s.settings || {};
+      if (!s.settings.seasonOverride) s.settings.seasonOverride = 'auto';
+      s.version = 8;
+      return s;
+    },
     // v6 → v7 : 소품 자리를 settings 에서 빼내 farm 으로. 꾸미기(모자·지붕·장식물·바닥) 추가
     6(s) {
       const pos = (s.settings && s.settings.propPos) || {};

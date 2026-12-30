@@ -13,7 +13,7 @@ const anims={chick:['idle','walk','sleep','eat','peck','jump'],hamster:['idle','
 const rows=Object.keys(anims); const cols=8;
 const W=cw*cols, H=chh*(rows.length*2+1);
 const buf=Buffer.alloc(W*H*4); const bg=hex('#DDEEFF'); for(let i=0;i<W*H;i++)buf.set(bg,i*4);
-function at(ox,oy){return SP.painter((x,y,w,h,c)=>{const col=hex(c);for(let yy=0;yy<h*s;yy++)for(let xx=0;xx<w*s;xx++){const px=ox+x*s+xx,py=oy+y*s+yy;if(px>=0&&py>=0&&px<W&&py<H)buf.set(col,(py*W+px)*4);}});}
+function at(ox,oy){return SP.painter((...a)=>{const[x,y,w,h,c]=a;const col=hex(c);for(let yy=0;yy<h*s;yy++)for(let xx=0;xx<w*s;xx++){const px=ox+x*s+xx,py=oy+y*s+yy;if(px>=0&&py>=0&&px<W&&py<H)buf.set(col,(py*W+px)*4);}});}
 let r=0;
 for(const sp of rows){ for(const f of [0,1]){ anims[sp].forEach((a,i)=>{ SP.SPECIES[sp].draw(at(6+i*cw,6+r*chh),{anim:a,f,t:0.1,blink:false,happy:a==='jump',adult:f===1,species:sp}); });
   SP.egg(at(6+6*cw,6+r*chh),{f,species:sp,crack:f===1}); SP.food[sp](at(6+7*cw,6+r*chh)); r++; } }

@@ -8,17 +8,6 @@ html, body {
 }
 body.tp-hidden #stageHost, body.tp-hidden #bubbles { display: none; }
 
-/* 구름 — 캔버스 '위'에 얹는다. 화면 위쪽은 아주 멀어서 하늘색이 된 땅이라, 거기가 하늘 노릇을 한다.
-   한 덩어리가 아니라 동그라미 대여섯 개를 겹쳐야 구름처럼 보인다. */
-#clouds { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
-.cloud { position: absolute; pointer-events: none; filter: blur(0.4px); }
-.cloud i {
-  position: absolute; display: block; height: 0; border-radius: 50%;
-  background: #FFFFFF;
-}
-body[data-wx="cloudy"] .cloud i, body[data-wx="rain"] .cloud i { background: #E6EAEE; }
-body[data-wx="rain"] .cloud { filter: blur(1.6px); }
-body[data-wx="hot"] .cloud { filter: blur(1px); }
 
 /* 마당 위에 얇게 덮이는 그늘 — 숫자는 날씨가 정한다 */
 #wxdim { position: fixed; inset: 0; pointer-events: none; z-index: 5;
@@ -61,7 +50,7 @@ body[data-wx="hot"] .cloud { filter: blur(1px); }
 
 /* 가만히 두면 버튼이 조용히 사라진다 */
 #webbar { transition: opacity .55s ease, transform .55s ease; }
-body.uiIdle #webbar { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+body.uiIdle #webbar { opacity: .92; }
 #webbar button.on { background: #FFD873; }
 
 /* 버튼은 아이콘 하나만 — 화면을 마당에 내준다 */
